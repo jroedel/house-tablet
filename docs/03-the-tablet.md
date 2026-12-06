@@ -76,9 +76,18 @@ open question 4.
   already on, which isn't the Fathers'; with Home Assistant on plain HTTP
   (doc 07), the tablet's token would cross whichever network the tablet is
   on, so **the token goes on the tablet only after the move**. The move is
-  the site's (`../shrine-network`): which Wi-Fi, an address reserved for
-  the tablet, and the Wi-Fi set on the tablet by hand or over adb, with
-  Jeff's yes. Wi-Fi, or wired through a USB-C adapter (open question 3).
+  the site's (`../shrine-network`): which Wi-Fi, and an address reserved
+  for the tablet. The Wi-Fi is set on the tablet over adb, with Jeff's yes
+  (Jeff, 6 Dec 2026): `make tablet-wifi`, the password from sexton, which
+  the app, as Device Owner, hands to Android (`Wifi.kt`). Adb alone can't:
+  on this Android `cmd wifi` has no connect-network, and a network
+  suggested from the shell waits for an approval only root gives. Every
+  Wi-Fi name the site has puts its clients on the Management network,
+  where Home Assistant is, so the move is off a Wi-Fi password the
+  visitors know, not onto another network: the token still crosses a flat
+  network in clear, as every Home Assistant client's does, until Home
+  Assistant speaks HTTPS or the networks are split (doc 14). Wi-Fi, or
+  wired through a USB-C adapter (open question 3).
 
 ## Open questions
 

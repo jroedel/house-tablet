@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Awake while on power, the screen off or not (Screen.kt, docs/12). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Joining the Fathers' Wi-Fi when told to over adb, as Device Owner (Wifi.kt, docs/03). -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
 
     <application
         android:name=".HouseApp"

@@ -142,7 +142,9 @@ object Config {
      * The manifest guards it with android.permission.DUMP, which adb's shell
      * holds and no app installed on the tablet can be granted, so nothing on
      * the tablet can change where it updates from, which Home Assistant it
-     * talks to, or its PIN. `--es clear <name>` removes a setting; `--ez
+     * talks to, or its PIN. `--es wifi_ssid <name> --es wifi_psk <password>`
+     * joins a Wi-Fi network (Wifi.kt), kept by Android and not here.
+     * `--es clear <name>` removes a setting; `--ez
      * check true` asks the updater to look now rather than within five
      * minutes. Values are never logged: some are credentials. A change to a
      * setting the core is given restarts the core with it.
@@ -156,6 +158,7 @@ object Config {
             for (name in extras.keySet()) {
                 when (name) {
                     "check" -> {}
+                    Wifi.SSID, Wifi.PSK -> {} // after the loop: never stored
                     "clear" -> extras.getString(name)?.let { config.remove(it); changed += "-$it" }
                     in known -> {
                         val value = extras.getString(name).orEmpty()
@@ -177,6 +180,13 @@ object Config {
 
                 if (changed.any { it.removePrefix("-") in forCore }) MainActivity.restartCore(context)
                 if (changed.any { it.removePrefix("-") in setOf(SCREEN_ON, SCREEN_OFF) }) Screen.hoursChanged()
+            }
+
+            if (extras.containsKey(Wifi.SSID) || extras.containsKey(Wifi.PSK)) {
+                val ssid = extras.getString(Wifi.SSID)
+                val psk = extras.getString(Wifi.PSK)
+                val why = Wifi.refusal(ssid, psk)
+                if (why != null) Log.w(TAG, "refused wifi: $why") else Wifi.join(context, ssid!!, psk!!)
             }
 
             if (intent.getBooleanExtra("check", false)) Updater.checkNow(context)

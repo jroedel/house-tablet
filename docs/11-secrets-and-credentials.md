@@ -200,5 +200,9 @@ a crash.
    whoever reads it to Jeff names the right problem.
 3. Wi-Fi: set at provisioning, or pulled? **Agreed** (6 Dec 2026): set by
    hand in Android's Settings at provisioning, before the app is Device
-   Owner, as it was (doc 04); the app holds no Wi-Fi password. A changed
-   Wi-Fi password means a visit with a cable either way.
+   Owner, as it was (doc 04). **Changed** (Jeff, 6 Dec 2026): from then
+   on, over adb, `make tablet-wifi` (doc 03): the password from sexton,
+   through `adb shell`'s standard input like the token, handed by the app
+   to Android, which keeps it. The app's own configuration never holds it,
+   and no log shows it. A changed Wi-Fi password still means a visit with
+   a cable, or the way out and Settings.

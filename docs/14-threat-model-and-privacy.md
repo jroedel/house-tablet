@@ -76,7 +76,12 @@ tablet's.
   HTTPS. Home Assistant is plain HTTP until the site does HTTPS (doc 07), so
   the token crosses the Wi-Fi in the clear; that is why the tablet moves to
   the Fathers' network, and **the token goes on it only after the move**
-  (doc 03).
+  (doc 03). The move takes it off a Wi-Fi password the visitors know; it
+  does not take it off the network they share, since every Wi-Fi name the
+  site has puts its clients on Management, beside Home Assistant (found 6
+  Dec 2026). Anyone on that network who can read its traffic can read the
+  token, as they can every Home Assistant client's today. HTTPS on Home
+  Assistant, or splitting the networks, closes that for all of them.
 - *Other apps on the tablet reaching the core*: there are none to speak of
   (doc 04 hides them, and installing apps is refused), and the core still
   refuses a request without the launch secret's cookie, a wrong `Host`, or
