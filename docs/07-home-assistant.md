@@ -22,7 +22,13 @@ a non-admin user for it.
   - water and power (doc 10): Home Assistant's long-term statistics (the
     hourly sums and means it keeps forever), read over the websocket for
     month-to-date and last year's same day; the outdoor temperature and
-    the heating and cooling run time for the rating.
+    the heating and cooling run time for the rating;
+  - the weather for Home (doc 05): the forecast service's weather entity,
+    already in HA. Since HA stopped keeping the forecast on the entity,
+    the usual way to it is the `weather.get_forecasts` action, a service
+    call this user may not make; the websocket's
+    `weather/subscribe_forecast` (daily) is a subscription, a read, and
+    sends the forecast again whenever it changes. That is the one to use.
 - **What it may do**: only the Done scripts (`script.<task>_done`). Nothing
   else. Can HA itself enforce that for a non-admin user, or only the app?
 - **Offline**: reconnect with back-off; doc 05 says what the screen shows.
