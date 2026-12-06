@@ -148,16 +148,25 @@ only a computer whose adb key the tablet has authorized (doc 04). It knows
 its settings by name and ignores any other; `--es clear <setting>` removes
 one. Values are never logged.
 
-**Home Assistant and the house, in one go** (MVP PR 7):
+**Home Assistant, the house and the PIN, in one go** (MVP PR 7):
 `make tablet-config SERIAL=… HA_URL=… HOUSE=…` runs `scripts/tablet-config`
-under `sexton secret run HOMEASSISTANT_TABLET_TOKEN`, so the token arrives
-on fd 3, goes into `adb shell`'s standard input as part of the one command
-run on the tablet, and is never in a file or a command line on the
-computer, nor printed. The house setting is a file in `../shrine-network`.
-`--serial` is required, never guessed, since the emulator and the tablet
-are often attached together. It then reads the tablet's log until the core
-says "connected" or "the token was refused". `--dry-run` prints what it
-would send, the token as its length.
+under `sexton secret run HOMEASSISTANT_TABLET_TOKEN HOUSE_TABLET_KIOSK_PIN`,
+so the token arrives on fd 3 and the PIN on fd 4. Both go into `adb
+shell`'s standard input as part of the one command run on the tablet, and
+are never in a file or a command line on the computer, nor printed. The
+house setting is a file in `../shrine-network`. `--serial` is required,
+never guessed, since the emulator and the tablet are often attached
+together. It then reads the tablet's log until the core says "connected"
+or "the token was refused". `--dry-run` prints what it would send, the
+token and the PIN as their lengths.
+
+**The PIN alone**, first, so the way out can be tried before anything
+else: `make tablet-pin SERIAL=…`, which reads back the shell's
+"configuration changed: kiosk_pin" (the name, never the value). Jeff puts
+the PIN in sexton himself (`sexton secret set HOUSE_TABLET_KIOSK_PIN
+--stdin`), and keeps it in his vault for the maintainers. `SCREEN_ON=` and
+`SCREEN_OFF=` (HH:MM) go with either; unset, the tablet keeps 09:00 and
+20:00.
 
 This answers "what does the tablet hold to get the rest" with: nothing.
 The cost is the one above, a visit with a cable to change anything. Pulling

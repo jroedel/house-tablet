@@ -200,7 +200,8 @@ In order, each read back before the next:
    weather; Maintenance with the real tasks; Done on the test task, and
    the test task in "What was done" (doc 11, check 5); Alerts reading the
    labelled sensors; the screen off at 8 p.m. and on at 9 a.m.; the way out
-   with the PIN (`kiosk_pin`, put on the same way, from Jeff's vault).
+   with the PIN (`kiosk_pin`, from sexton: `make tablet-pin`, before
+   anything else, so the way out is tried first; doc 11).
 5. **Merge to wall, timed**: the next merge after go-live, from the merge
    to the new version on Home's screen, with the tablet awake (doc 13,
    open question 2).
