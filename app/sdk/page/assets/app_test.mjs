@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { clockText } from "./app.mjs";
+import { clockText, inkShift } from "./app.mjs";
 
 test("the clock reads as Home shows it", () => {
   const cases = [
@@ -15,4 +15,13 @@ test("the clock reads as Home shows it", () => {
   for (const [d, time, date] of cases) {
     assert.deepEqual(clockText(d), { time, date }, d.toString());
   }
+});
+
+test("a text moves left by its first character's side bearing", () => {
+  // A glyph whose ink starts 18.4px into its box (the time's "1") moves
+  // 18.4px left; one whose ink reaches 1.5px left of its start moves right.
+  assert.equal(inkShift({ actualBoundingBoxLeft: -18.4 }), -18.4);
+  assert.equal(inkShift({ actualBoundingBoxLeft: 1.5 }), 1.5);
+  assert.equal(inkShift({ actualBoundingBoxLeft: -2.33333 }), -2.33);
+  assert.equal(inkShift({ actualBoundingBoxLeft: 0 }), 0);
 });

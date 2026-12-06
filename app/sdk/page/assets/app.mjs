@@ -1,6 +1,7 @@
 // The pages' one script. Plain ES module, no build step
 // (.claude/skills/writing-go-web/SKILL.md). Today it keeps Home's clock
-// current; the page works without it, showing the time it was drawn at.
+// current, and lines its left column up on one edge; the page works
+// without it, showing the time it was drawn at, a few pixels staggered.
 
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const months = ["January", "February", "March", "April", "May", "June", "July",
@@ -21,12 +22,45 @@ export function clockText(d) {
   };
 }
 
+// inkShift is how far to move a text left so that its ink, not its box,
+// starts at the box's left edge: the first character's side bearing, from
+// the browser's own measurement of it (TextMetrics). actualBoundingBoxLeft
+// is how far the ink reaches left of the text's start; a glyph whose ink
+// begins to the right of it, as most do, gives a negative number, which is
+// the margin wanted. Rounded to a hundredth, so a tick that changes nothing
+// writes the same value.
+export function inkShift(metrics) {
+  return Math.round(metrics.actualBoundingBoxLeft * 100) / 100;
+}
+
+// alignInk puts each [data-ink] element's ink on Home's one left edge
+// (Jeff, 6 Dec 2026; docs/06). The bearing changes with the character: a
+// "1" in the time's Ubuntu Light starts 18px into its box, a "9" 11px, so
+// it is measured again whenever the text changes, not set once in CSS.
+let ink;
+function alignInk() {
+  ink ??= document.createElement("canvas").getContext("2d");
+
+  for (const el of document.querySelectorAll("[data-ink]")) {
+    const text = el.textContent.trim();
+    if (!text) continue;
+
+    const cs = getComputedStyle(el);
+    ink.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    el.style.marginLeft = `${inkShift(ink.measureText(text[0]))}px`;
+  }
+}
+
 function tick() {
   const now = new Date();
   const { time, date } = clockText(now);
 
   for (const el of document.querySelectorAll("[data-clock-time]")) el.textContent = time;
   for (const el of document.querySelectorAll("[data-clock-date]")) el.textContent = date;
+
+  // After the fonts have loaded: measured before, the bearing would be the
+  // fallback font's.
+  document.fonts.ready.then(alignInk);
 
   // Next on the minute, rather than every second: the screen changes once a
   // minute and the tablet has nothing to gain from waking sixty times.
