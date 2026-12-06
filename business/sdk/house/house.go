@@ -48,8 +48,12 @@ type Config struct {
 		DollarsPerGallon float64 `json:"dollars_per_gallon"`
 	} `json:"water"`
 
-	// Heating is the statistic ids of the heating's run time, in hours,
-	// one per system, as counters that only rise (docs/10).
+	// Heating is the statistic ids of the heating's 0/1 sensors, one per
+	// system, each kept as a measurement: an hour's mean is the share of
+	// the hour it ran, so the hourly means add up to its run hours
+	// (docs/10). Counters of run hours were the first idea; the site
+	// already had these sensors, with their history, and a counter added
+	// now would start from zero.
 	Heating []string `json:"heating"`
 
 	// Outdoor is the outdoor temperature's statistic id, a measurement
@@ -578,19 +582,19 @@ func (h *House) readStats(ctx context.Context, conn *hass.Conn) {
 	now := h.set.Now().In(h.set.Location)
 	thisStart, lastStart, lastEnd := MonthWindows(now)
 
-	read := func(ids []string) (Month, error) {
+	read := func(ids []string, kind string) (Month, error) {
 		var m Month
 		if len(ids) == 0 {
 			return m, nil
 		}
 
-		v, err := sumChange(ctx, conn, ids, thisStart, now)
+		v, err := sumStat(ctx, conn, ids, thisStart, now, kind)
 		if err != nil {
 			return m, err
 		}
 		m = Month{Known: true, Value: v, AsOf: h.set.Now()}
 
-		if last, err := sumChange(ctx, conn, ids, lastStart, lastEnd); err == nil {
+		if last, err := sumStat(ctx, conn, ids, lastStart, lastEnd, kind); err == nil {
 			m.LastMonth, m.HasLastMonth = last, true
 		}
 		return m, nil
@@ -601,8 +605,8 @@ func (h *House) readStats(ctx context.Context, conn *hass.Conn) {
 		water = []string{id}
 	}
 
-	w, werr := read(water)
-	ht, herr := read(h.set.Config.Heating)
+	w, werr := read(water, "change")
+	ht, herr := read(h.set.Config.Heating, "mean")
 
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -640,9 +644,11 @@ func MonthWindows(now time.Time) (thisStart, lastStart, lastEnd time.Time) {
 	return thisStart, lastStart, lastEnd
 }
 
-// sumChange is the total change of the statistics ids between start and
-// end, hour by hour, in gallons and hours (Home Assistant converts).
-func sumChange(ctx context.Context, conn *hass.Conn, ids []string, start, end time.Time) (float64, error) {
+// sumStat adds up the statistics ids between start and end, hour by hour:
+// kind "change" for a counter (the water meter, in gallons: Home Assistant
+// converts), "mean" for a 0/1 sensor, whose hourly mean is the share of the
+// hour it was on, so the sum is the hours it ran.
+func sumStat(ctx context.Context, conn *hass.Conn, ids []string, start, end time.Time, kind string) (float64, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
@@ -652,8 +658,8 @@ func sumChange(ctx context.Context, conn *hass.Conn, ids []string, start, end ti
 		"end_time":      end.UTC().Format(time.RFC3339),
 		"statistic_ids": ids,
 		"period":        "hour",
-		"types":         []string{"change"},
-		"units":         map[string]string{"volume": "gal", "duration": "h"},
+		"types":         []string{kind},
+		"units":         map[string]string{"volume": "gal"},
 	})
 	if err != nil {
 		return 0, err
@@ -661,6 +667,7 @@ func sumChange(ctx context.Context, conn *hass.Conn, ids []string, start, end ti
 
 	var rows map[string][]struct {
 		Change *float64 `json:"change"`
+		Mean   *float64 `json:"mean"`
 	}
 	if err := json.Unmarshal(raw, &rows); err != nil {
 		return 0, err
@@ -669,8 +676,12 @@ func sumChange(ctx context.Context, conn *hass.Conn, ids []string, start, end ti
 	var total float64
 	for _, rs := range rows {
 		for _, r := range rs {
-			if r.Change != nil {
-				total += *r.Change
+			v := r.Change
+			if kind == "mean" {
+				v = r.Mean
+			}
+			if v != nil {
+				total += *v
 			}
 		}
 	}

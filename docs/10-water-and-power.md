@@ -117,7 +117,7 @@ it read for ten minutes:
 |---|---|---|
 | `water.meter` | the city meter, gallons, rising | built (5 Dec 2026) |
 | `water.irrigation` | the controller's flow, gallons, rising | **asked of the site**, if not already a statistic |
-| `heating` | each system's run time, hours, rising | **asked of the site**: a sensor HA keeps statistics for (`state_class` total or total_increasing), not only its history |
+| `heating` | each system's 0/1 sensor, a measurement: the hourly means add up to the hours it ran | **in the site** (`sensor.heating_<system>_system`); read as means rather than asking for counters, which would start from zero (Jeff, 6 Dec 2026) |
 | `outdoor` | the outdoor temperature, a measurement | **asked of the site**: the forecast's temperature as a sensor with statistics, until the outdoor thermometer speaks again |
 
 Indoor is the meter less irrigation in the same hour, never below zero.

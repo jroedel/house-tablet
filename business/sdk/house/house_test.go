@@ -13,7 +13,7 @@ import (
 const (
 	weather = "weather.example_home"
 	meter   = "sensor.example_water_meter"
-	heat    = "sensor.example_heating_hours"
+	heat    = "sensor.example_heating"
 )
 
 var chicago, _ = time.LoadLocation("America/Chicago")
@@ -189,9 +189,16 @@ func TestMonthSoFar(t *testing.T) {
 		hour(time.Date(2026, 11, 2, 8, 0, 0, 0, chicago), 2000),
 		hour(time.Date(2026, 11, 20, 8, 0, 0, 0, chicago), 9000),
 	})
-	fake.SetStatistics(heat, []map[string]any{
-		hour(time.Date(2026, 12, 3, 6, 0, 0, 0, chicago), 14),
-	})
+	// The heating, a 0/1 sensor: on half of each of 28 hours is 14 hours.
+	// Its rows carry a change too, which a reading of the wrong type would
+	// count instead.
+	var heating []map[string]any
+	for i := range 28 {
+		r := hour(time.Date(2026, 12, 3, 0, 0, 0, 0, chicago).Add(time.Duration(i)*time.Hour), 99)
+		r["mean"] = 0.5
+		heating = append(heating, r)
+	}
+	fake.SetStatistics(heat, heating)
 
 	h := start(t, fake, "t", now)
 	eventually(t, h, "the month's water", func(s house.Snapshot) bool { return s.Water.Known && s.Heating.Known })
