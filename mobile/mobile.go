@@ -61,6 +61,17 @@ type Options struct {
 	// the local zone by itself, and the shell does. Empty means the core's
 	// own idea, which on a development machine is right.
 	TimeZone string
+
+	// HassURL and HassToken are Home Assistant's address and the tablet's
+	// own long-lived token (docs/07, docs/11); House is the house's
+	// description for the screens, a JSON object naming its entities and
+	// rates (docs/11, "Configuration, beside the credentials"). The shell
+	// keeps them encrypted and hands them over here, in memory, at every
+	// start. Empty until provisioning puts them on: the core then says "Not
+	// connected yet". The token is never logged.
+	HassURL   string
+	HassToken string
+	House     string
 }
 
 // Session is what Start hands back.
@@ -171,7 +182,10 @@ func Start(o *Options) (*Session, error) {
 		web.Serve(ctx, log, grace, ln, handler)
 	}()
 
-	log.Info("core started", "version", version, "port", port, "zone", loc.String())
+	// Whether Home Assistant is configured, never what with: the address is
+	// house data and the token a credential.
+	log.Info("core started", "version", version, "port", port, "zone", loc.String(),
+		"home_assistant", o.HassURL != "" && o.HassToken != "", "house", o.House != "")
 	running = c
 
 	return &Session{port: port, token: sessions.Mint()}, nil
