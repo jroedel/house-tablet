@@ -149,7 +149,9 @@ and a check that the tablet's user can read the registry's list.
 2. **Does the tablet make a sound for Urgent**, and at night too? A sound in
    an empty kitchen at 3 a.m. helps nobody; the phone alarm is what wakes
    someone. **Agreed** (Jeff, 6 Dec 2026): one chime when an Urgent alert
-   begins, during the hours the screen is on, and never repeated; silent at
+   begins, during the hours the screen is on, and never repeated (built:
+   the shell asks the core every five seconds, `mobile.Urgent`, and keeps
+   the last chimed on disk, so a restart doesn't chime it again); silent at
    night, when the screen wakes but the phone is what wakes a person. A
    chime that repeats in an empty kitchen gets the tablet unplugged.
 3. **Can a Father acknowledge an alert on the tablet** ("I've seen it"), and

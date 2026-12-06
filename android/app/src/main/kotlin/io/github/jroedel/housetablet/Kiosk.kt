@@ -7,9 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.BatteryManager
 import android.os.UserManager
-import android.provider.Settings
 import android.util.Log
 
 /** The Device Owner's receiver: `dpm set-device-owner` names this (docs/04). */
@@ -118,11 +116,8 @@ object Kiosk {
         dpm.setKeyguardDisabled(admin, true)
         dpm.setStatusBarDisabled(admin, true)
 
-        // The screen stays on while powered. The evening switch-off (docs/05,
-        // off at 8 p.m.) is a later PR's. (API 21)
-        val anyPower = BatteryManager.BATTERY_PLUGGED_AC or BatteryManager.BATTERY_PLUGGED_USB or
-            BatteryManager.BATTERY_PLUGGED_WIRELESS
-        dpm.setGlobalSetting(admin, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, anyPower.toString())
+        // The screen's hours (on at 9, off at 8) are Screen's, which sets
+        // "stay on while plugged in" by the hour.
 
         // Android's own updates install between 2:00 and 4:00, when nobody
         // is in the kitchen, and never postponed (docs/12). (API 23)

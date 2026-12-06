@@ -176,6 +176,7 @@ object Config {
                 Log.i(TAG, "configuration changed: ${changed.joinToString()}")
 
                 if (changed.any { it.removePrefix("-") in forCore }) MainActivity.restartCore(context)
+                if (changed.any { it.removePrefix("-") in setOf(SCREEN_ON, SCREEN_OFF) }) Screen.hoursChanged()
             }
 
             if (intent.getBooleanExtra("check", false)) Updater.checkNow(context)

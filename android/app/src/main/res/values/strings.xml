@@ -4,4 +4,9 @@
     <!-- The fallback screen (docs/02): what the kitchen sees if the Go core
          won't start. Short and plain; the updater keeps looking for the fix. -->
     <string name="fallback">Something went wrong.\nA fix is on its way.</string>
+    <!-- The way out of the kiosk (WayOut.kt, docs/04). -->
+    <string name="way_out_title">PIN</string>
+    <string name="way_out_open">Open settings</string>
+    <string name="way_out_wrong">That isn\'t the PIN.</string>
+    <string name="way_out_wait">Too many tries. Wait five minutes.</string>
 </resources>

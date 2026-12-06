@@ -39,18 +39,19 @@ func main() {
 	fake := flag.Bool("fake", false, "run against a fake Home Assistant with an invented house")
 	outage := flag.Duration("outage", 0, "with -fake: stop the fake after this long, to see Home out of reach")
 	urgent := flag.Duration("urgent", 0, "with -fake: an Urgent alert begins after this long, to see it over every screen")
+	fakeOnly := flag.Bool("fake-only", false, "with -fake: serve only the fake Home Assistant, and print the settings to point an emulator at it")
 	haURL := flag.String("ha-url", "", "a real Home Assistant's address")
 	tokenFile := flag.String("ha-token-file", "", "the file to read its token from (under sexton: /dev/fd/3)")
 	houseFile := flag.String("house-file", "", "the house setting's JSON, from a file outside this repository")
 	flag.Parse()
 
-	if err := run(*zone, *fake, *outage, *urgent, *haURL, *tokenFile, *houseFile); err != nil {
+	if err := run(*zone, *fake, *fakeOnly, *outage, *urgent, *haURL, *tokenFile, *houseFile); err != nil {
 		fmt.Fprintln(os.Stderr, "house-tablet-dev:", err)
 		os.Exit(1)
 	}
 }
 
-func run(zone string, fake bool, outage, urgent time.Duration, haURL, tokenFile, houseFile string) error {
+func run(zone string, fake, fakeOnly bool, outage, urgent time.Duration, haURL, tokenFile, houseFile string) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
@@ -84,6 +85,18 @@ func run(zone string, fake bool, outage, urgent time.Duration, haURL, tokenFile,
 				fmt.Println("the fake Home Assistant has stopped")
 				f.Close()
 			})
+		}
+
+		// The shell's own checks, on an emulator: the fake on this machine,
+		// which the emulator reaches at 10.0.2.2. Invented, nothing real.
+		if fakeOnly {
+			emu := strings.Replace(f.URL, "127.0.0.1", "10.0.2.2", 1)
+			fmt.Printf("The fake Home Assistant: %s (from an emulator: %s)\n\n", f.URL, emu)
+			fmt.Printf("  adb -s emulator-5554 shell am broadcast -a io.github.jroedel.housetablet.CONFIG \\\n")
+			fmt.Printf("    -n 'io.github.jroedel.housetablet/.Config\\$Receiver' --es ha_url %s --es ha_token %s --es house '%s'\n\n",
+				emu, fakeToken, strings.Join(strings.Fields(fakeHouse), ""))
+			<-ctx.Done()
+			return nil
 		}
 
 	case haURL != "":
