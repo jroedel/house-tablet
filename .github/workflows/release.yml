@@ -118,6 +118,22 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # The emulator and its image from CI's cache, when main's CI has saved
+      # them (ci.yml, #11); sdkmanager then finds them installed and
+      # downloads only what is missing. Restored, never saved, here.
+      - name: where the Android SDK is
+        if: steps.version.outputs.version != ''
+        run: echo "ANDROID_SDK=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: restore the emulator and its image, from main
+        if: steps.version.outputs.version != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.ANDROID_SDK }}/emulator
+            ${{ env.ANDROID_SDK }}/system-images/android-33/google_apis/x86_64
+          key: emulator-${{ runner.os }}-android-33-google_apis-x86_64-v1
+
       - name: the Android SDK packages the build and the emulator need
         if: steps.version.outputs.version != ''
         run: |
