@@ -1,6 +1,6 @@
 # 07 — Home Assistant
 
-Status: outline.
+Status: drafting.
 
 Home Assistant runs on a Raspberry Pi in the house (HAOS, plain HTTP
 today), for the Fathers' devices only (`../shrine-network`,
@@ -31,7 +31,27 @@ a non-admin user for it.
 
 1. Can a non-admin HA user be limited to certain entities and scripts?
    (HA's own permissions are coarse.) Can it read long-term statistics?
+   **Proposed answer, to verify** on the house's HA with the tablet's user
+   once it exists (read only, through the site's loop): **no, and yes.**
+   A non-admin user can't change HA's configuration (the admin-only
+   commands refuse it), but HA has no per-entity or per-script limits for
+   it: its token can read every entity and call any service. It can read
+   long-term statistics, as a non-admin user's energy dashboard does. So:
+   - **HA enforces** "no configuration changes": the non-admin user.
+   - **The app enforces** "only the Done scripts": the core calls nothing
+     else, and a test says so (the fake Home Assistant fails any other
+     service call).
+   - **Doc 14 counts the gap**: the token, taken off the tablet, could
+     switch anything HA can switch. That is why it lives encrypted under a
+     Keystore key (doc 11) and is revoked at once if the tablet is lost.
 2. HTTPS to HA first (security proposal 5), or plain HTTP on the Fathers'
-   network?
-3. Does the tablet ever change HA's configuration? (Assumed: never; the
-   board's helpers are built from Jeff's laptop, doc 08.)
+   network? **Proposed:** plain HTTP first, HTTPS when the site does it.
+   The address is configuration (doc 11), `http://` or `https://`, so the
+   switch is a setting, not a release. Separating the networks (the site's
+   proposal 1) protects the token on the Wi-Fi more than HTTPS on a shared
+   network would, and HTTPS needs certificates every phone app trusts,
+   which is the site's work, not the tablet's.
+3. Does the tablet ever change HA's configuration? **Proposed:** never.
+   The board's helpers, the alerts' labels and the tablet's own user are
+   made through the site's loop (`../shrine-network`), and the tablet only
+   reads them and calls the Done scripts.

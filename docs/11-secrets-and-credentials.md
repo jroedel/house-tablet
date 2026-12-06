@@ -1,6 +1,6 @@
 # 11 — Secrets and credentials
 
-Status: outline.
+Status: drafting.
 
 The tablet's credentials are handled differently from the site's: they
 change slowly and may need to be pulled from somewhere, rather than living
@@ -74,4 +74,15 @@ a crash.
    **Proposed, and built:** pushed over adb, configuration and credentials
    alike (above).
 2. Who rotates, how often, and what the tablet shows while a credential is
-   wrong.
+   wrong. **Proposed:** Jeff, yearly, at the same time as Claude's own HA
+   token (the site's security proposal 8), and at once if the tablet is
+   lost: a new token made through the site's loop, put on over adb with a
+   cable (above), the old one revoked in Home Assistant. While a token is
+   refused, the tablet shows what it shows when Home Assistant can't be
+   reached (doc 05): the last known state with its age, never a wrong
+   green, and in the corner "Can't sign in to Home Assistant", so whoever
+   reads it to Jeff names the right problem.
+3. Wi-Fi: set at provisioning, or pulled? **Proposed:** set by hand in
+   Android's Settings at provisioning, before the app is Device Owner, as
+   it was (doc 04); the app holds no Wi-Fi password. A changed Wi-Fi
+   password means a visit with a cable either way.
