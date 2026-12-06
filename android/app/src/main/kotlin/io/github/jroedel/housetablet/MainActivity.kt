@@ -8,11 +8,15 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.RelativeSizeSpan
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -45,10 +49,25 @@ class MainActivity : Activity() {
     private var web: WebView? = null
     private var port = -1
 
+    // The way out (WayOut): the corner held, and the press after it kept
+    // from the page.
+    private val main = Handler(Looper.getMainLooper())
+    private val held = Runnable { cornerHeld() }
+    private var holding = false
+    private var swallowing = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         Kiosk.apply(this)
+
+        // The screen comes on whenever this is launched (Screen.wake: its
+        // hours beginning, an Urgent at night). Launched for another reason
+        // at night (a restart after an update), it comes on too, and the
+        // night's short timeout turns it off again within the minute.
+        // (API 27)
+        setTurnScreenOn(true)
+        setShowWhenLocked(true)
 
         // Back does nothing: there is nowhere to go back to. (Registered,
         // with enableOnBackInvokedCallback in the manifest, because on
@@ -99,9 +118,9 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    /** Lock task, once Device Owner allows it (Kiosk.apply). */
+    /** Lock task, once Device Owner allows it (Kiosk.apply), unless the way out is open. */
     private fun pin() {
-        if (!Kiosk.isOwner(this)) return
+        if (!Kiosk.isOwner(this) || WayOut.isOpen()) return
         if (getSystemService(ActivityManager::class.java).lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE) {
             startLockTask()
         }
@@ -184,8 +203,8 @@ class MainActivity : Activity() {
             safeBrowsingEnabled = false
         }
 
-        // A long press is the way out of the kiosk (docs/04, a later PR), not
-        // a text-selection menu.
+        // A long press is the way out of the kiosk (WayOut, docs/04), not a
+        // text-selection menu.
         w.isLongClickable = false
         w.setOnLongClickListener { true }
         w.isHapticFeedbackEnabled = false
@@ -224,6 +243,51 @@ class MainActivity : Activity() {
         web = w
         setContentView(w)
         w.loadUrl(openURL)
+    }
+
+    /**
+     * Watches for the corner held for five seconds (WayOut), on whatever is
+     * showing, the fallback screen included. Until then every touch goes to
+     * the page as usual; once it fires, the page is told its press was
+     * cancelled, so letting go doesn't tap what was under the finger.
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (swallowing) {
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) swallowing = false
+            return true
+        }
+
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> if (inCorner(ev)) {
+                holding = true
+                main.postDelayed(held, WayOut.HOLD_MS)
+            }
+            MotionEvent.ACTION_MOVE -> if (holding && !inCorner(ev)) stopHolding()
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> stopHolding()
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun inCorner(ev: MotionEvent): Boolean {
+        val size = WayOut.CORNER_DP * resources.displayMetrics.density
+        return ev.x >= window.decorView.width - size && ev.y <= size
+    }
+
+    private fun stopHolding() {
+        holding = false
+        main.removeCallbacks(held)
+    }
+
+    private fun cornerHeld() {
+        holding = false
+        swallowing = true
+
+        val now = SystemClock.uptimeMillis()
+        val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+        super.dispatchTouchEvent(cancel)
+        cancel.recycle()
+
+        WayOut.ask(this)
     }
 
     /** Only the core's own address: http, 127.0.0.1, its port. */

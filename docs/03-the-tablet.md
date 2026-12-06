@@ -105,4 +105,10 @@ open question 4.
    8 p.m. Both hours are settings (doc 11), so changing them needs no
    release. The shell turns the screen **on**, not only keeps it on (doc
    04, "Provisioned"), and holds the tablet awake while the screen is off
-   (doc 12, open question 5). A shell change, said so in its PR.
+   (doc 12, open question 5). A shell change, said so in its PR. **Built**
+   (MVP PR 6, `Screen.kt`): at the off hour "stay on while plugged in" is
+   cleared and the timeout made 15 seconds, so the screen goes dark by
+   itself and a touch at night lights it only briefly; at the on hour the
+   app is launched again with `setTurnScreenOn`, which lights it. Checked
+   on the API 33 emulator as Device Owner: off at the hour, on at the hour,
+   and on for an Urgent at night.

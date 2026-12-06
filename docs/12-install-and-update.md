@@ -98,4 +98,6 @@ is a release like any other.
    updates keep arriving overnight, and an Urgent alert can turn the screen
    on. It is on mains power, so the cost is a few watts at most; off power
    it lets go, and sleeps as it did here. To build with the 8 p.m.
-   screen-off, which is a shell change.
+   screen-off, which is a shell change. **Built** (MVP PR 6): a partial
+   wake lock renewed every five seconds for a minute while on power, so if
+   the loop ever stopped the tablet would sleep a minute later, not never.
