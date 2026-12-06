@@ -232,6 +232,21 @@ android-lint: aar ## Android's lint on the shell; a warning fails it
 	cd android && ./gradlew --quiet lintDebug
 
 # ---------------------------------------------------------------------------
+# The house's configuration onto a device (docs/11): Home Assistant's
+# address, the tablet's token from sexton on fd 3, and the house setting
+# from a file kept in ../shrine-network, never here. Run against the tablet
+# only with Jeff's yes, each time (CLAUDE.md, "Who does what").
+#
+#   make tablet-config SERIAL=<adb serial> HA_URL=http://192.0.2.10:8123 HOUSE=../shrine-network/<file>.json
+
+.PHONY: tablet-config
+tablet-config: ## Put Home Assistant and the house on a device, the token from sexton (SERIAL= HA_URL= HOUSE=)
+	@test -n "$(SERIAL)" -a -n "$(HA_URL)" -a -n "$(HOUSE)" || { echo "make tablet-config SERIAL=<adb serial> HA_URL=<address> HOUSE=<file>"; exit 2; }
+	sexton secret run HOMEASSISTANT_TABLET_TOKEN --site ../shrine-network \
+		--reason "the kitchen tablet's configuration (make tablet-config)" -- \
+		scripts/tablet-config --serial "$(SERIAL)" --ha-url "$(HA_URL)" --house "$(HOUSE)" /dev/fd/3
+
+# ---------------------------------------------------------------------------
 # The updater's test (docs/13, "The update test, in an emulator"): the app at
 # E2E_OLD installed as Device Owner, refusing four wrong releases and then
 # updating itself to E2E_NEW with no tap. Two debug builds with those

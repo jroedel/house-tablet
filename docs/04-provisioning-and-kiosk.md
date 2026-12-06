@@ -182,6 +182,31 @@ What it taught:
   that. On the wall it is always on power, so this matters for the hours
   the screen is off (doc 05, 8 p.m.; doc 12, open question 5).
 
+## Going live (MVP PR 7; to do, with Jeff's yes)
+
+In order, each read back before the next:
+
+1. **The site's part** (`../shrine-network`, its loop): the tablet on the
+   Fathers' network with its address reserved (doc 03); the maintenance
+   attributes and a test task (doc 08); the alert label and attributes on
+   the first alert sensors (doc 09); the irrigation, heating and outdoor
+   statistics (doc 10). The token goes on only after the network move.
+2. **The house setting**, written in `../shrine-network` from its own
+   inventory of entity ids, never in this repository.
+3. **Jeff's yes**, then `make tablet-config SERIAL=<the tablet's serial>
+   HA_URL=<the address in the site's inventory> HOUSE=<the file>`, with the
+   tablet on USB. It reads back "connected".
+4. **On the wall**: Home connected, with the month's water and the
+   weather; Maintenance with the real tasks; Done on the test task, and
+   the test task in "What was done" (doc 11, check 5); Alerts reading the
+   labelled sensors; the screen off at 8 p.m. and on at 9 a.m.; the way out
+   with the PIN (`kiosk_pin`, put on the same way, from Jeff's vault).
+5. **Merge to wall, timed**: the next merge after go-live, from the merge
+   to the new version on Home's screen, with the tablet awake (doc 13,
+   open question 2).
+
+Each step is recorded here, as "Provisioned" was, with the date.
+
 ## Getting back in
 
 - **The way out of the kiosk**: a long press on a hidden spot (the
