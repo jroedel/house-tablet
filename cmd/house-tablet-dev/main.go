@@ -38,18 +38,19 @@ func main() {
 	zone := flag.String("tz", "", "the time zone to draw the clock in, e.g. America/Chicago (default: this machine's)")
 	fake := flag.Bool("fake", false, "run against a fake Home Assistant with an invented house")
 	outage := flag.Duration("outage", 0, "with -fake: stop the fake after this long, to see Home out of reach")
+	urgent := flag.Duration("urgent", 0, "with -fake: an Urgent alert begins after this long, to see it over every screen")
 	haURL := flag.String("ha-url", "", "a real Home Assistant's address")
 	tokenFile := flag.String("ha-token-file", "", "the file to read its token from (under sexton: /dev/fd/3)")
 	houseFile := flag.String("house-file", "", "the house setting's JSON, from a file outside this repository")
 	flag.Parse()
 
-	if err := run(*zone, *fake, *outage, *haURL, *tokenFile, *houseFile); err != nil {
+	if err := run(*zone, *fake, *outage, *urgent, *haURL, *tokenFile, *houseFile); err != nil {
 		fmt.Fprintln(os.Stderr, "house-tablet-dev:", err)
 		os.Exit(1)
 	}
 }
 
-func run(zone string, fake bool, outage time.Duration, haURL, tokenFile, houseFile string) error {
+func run(zone string, fake bool, outage, urgent time.Duration, haURL, tokenFile, houseFile string) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
@@ -70,6 +71,13 @@ func run(zone string, fake bool, outage time.Duration, haURL, tokenFile, houseFi
 		defer f.Close()
 		exampleHouse(f, loc)
 		o.HassURL, o.HassToken, o.House = f.URL, fakeToken, fakeHouse
+
+		if urgent > 0 {
+			time.AfterFunc(urgent, func() {
+				fmt.Println("the fake's Urgent alert has begun")
+				drainPan(f, "on")
+			})
+		}
 
 		if outage > 0 {
 			time.AfterFunc(outage, func() {

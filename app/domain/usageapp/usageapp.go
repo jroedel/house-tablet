@@ -149,7 +149,7 @@ func (a *App) Water(w http.ResponseWriter, r *http.Request) {
 			a.cfg.Render.Render(w, r, http.StatusOK, "water", v)
 			return
 		}
-		v.Warning += " These are from " + clock(rep.AsOf.In(a.cfg.Location)) + "."
+		v.Warning += " These are from " + page.Clock(rep.AsOf.In(a.cfg.Location)) + "."
 		v.Stale = true
 	}
 
@@ -230,7 +230,7 @@ func (a *App) water(rep usagebus.Report, now time.Time) *WaterView {
 	}
 
 	if !wr.LastReading.IsZero() {
-		v.LastRead = "Last reading " + when(wr.LastReading.In(now.Location()), now)
+		v.LastRead = "Last reading " + page.When(wr.LastReading.In(now.Location()), now)
 	}
 	if len(wr.Yesterday) == 0 {
 		v.DayMissing = "Yesterday's readings haven't come in yet. The meter reports a few times a day."
@@ -293,7 +293,7 @@ func plot(hours []usagebus.Hour, split bool) *DayView {
 }
 
 func hourWords(h usagebus.Hour) string {
-	s := fmt.Sprintf("%s: %s gallons indoor", meridiem.Replace(h.Start.Format("3 PM")), page.Thousands(h.Indoor))
+	s := fmt.Sprintf("%s: %s gallons indoor", strings.NewReplacer("AM", "a.m.", "PM", "p.m.").Replace(h.Start.Format("3 PM")), page.Thousands(h.Indoor))
 	if h.Irrigation > 0 {
 		s += ", " + page.Thousands(h.Irrigation) + " irrigation"
 	}
@@ -352,27 +352,4 @@ func ordinal(n int) string {
 		}
 	}
 	return fmt.Sprintf("%d%s", n, suffix)
-}
-
-// clock is "6:00 a.m.".
-func clock(t time.Time) string {
-	return meridiem.Replace(t.Format("3:04 PM"))
-}
-
-var meridiem = strings.NewReplacer("AM", "a.m.", "PM", "p.m.")
-
-// when is a reading's time from today's point of view: "6:00 a.m.",
-// "yesterday, 6:00 p.m.", "Thursday, 6:00 p.m.", "3 December".
-func when(t, now time.Time) string {
-	y, m, d := now.Date()
-	today := time.Date(y, m, d, 0, 0, 0, 0, now.Location())
-	switch {
-	case !t.Before(today):
-		return clock(t)
-	case !t.Before(today.AddDate(0, 0, -1)):
-		return "yesterday, " + clock(t)
-	case !t.Before(today.AddDate(0, 0, -6)):
-		return t.Format("Monday") + ", " + clock(t)
-	}
-	return t.Format("2 January")
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -221,6 +222,10 @@ func TestEveryPageRenders(t *testing.T) {
 type stubHouse struct {
 	mu   sync.Mutex
 	cmds []map[string]any
+
+	// noTasks empties the board; alerts adds entities.
+	noTasks bool
+	alerts  map[string]house.Entity
 }
 
 func (*stubHouse) Snapshot() house.Snapshot { return house.Snapshot{Status: house.Connected} }
@@ -229,17 +234,23 @@ func (*stubHouse) Changes() (<-chan struct{}, func()) { return make(chan struct{
 
 func (*stubHouse) Config() house.Config { return house.Config{} }
 
-func (*stubHouse) Entities() map[string]house.Entity {
-	return map[string]house.Entity{
-		"sensor.washer_clean":                   {State: "overdue", Attributes: map[string]any{"friendly_name": "Washer clean", "room": "Laundry", "next_due": "2026-12-03"}},
-		"input_datetime.washer_clean_last_done": {State: "2026-11-03"},
+func (h *stubHouse) Entities() map[string]house.Entity {
+	out := map[string]house.Entity{}
+	if !h.noTasks {
+		out["sensor.washer_clean"] = house.Entity{State: "overdue", Attributes: map[string]any{"friendly_name": "Washer clean", "room": "Laundry", "next_due": "2026-12-03"}}
+		out["input_datetime.washer_clean_last_done"] = house.Entity{State: "2026-11-03"}
 	}
+	maps.Copy(out, h.alerts)
+	return out
 }
 
 func (h *stubHouse) Command(_ context.Context, cmd map[string]any) (json.RawMessage, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.cmds = append(h.cmds, cmd)
+	if cmd["type"] == "history/history_during_period" {
+		return json.RawMessage(`{}`), nil
+	}
 	if cmd["type"] == "todo/item/list" {
 		return json.RawMessage(`{"items":[{"summary":"Washer clean · 3 Nov 2026","due":"2026-11-03"}]}`), nil
 	}
@@ -320,5 +331,54 @@ func TestMaintenance(t *testing.T) {
 	}
 	if n := h.calls(); n != 1 {
 		t.Errorf("%d calls, want the one Done script", n)
+	}
+}
+
+func TestAllWell(t *testing.T) {
+	t.Parallel()
+	f := setupWith(t, &stubHouse{noTasks: true})
+
+	if body := f.do(http.MethodGet, "/", true, nil).Body.String(); !strings.Contains(body, "All well") {
+		t.Errorf("Home with nothing to see to:\n%s", body)
+	}
+	if body := f.do(http.MethodGet, "/alerts", true, nil).Body.String(); !strings.Contains(body, "Nothing to see to.") {
+		t.Errorf("Alerts with nothing on:\n%s", body)
+	}
+}
+
+// TestUrgentOverEveryScreen: Home turns red, every other screen has the
+// band, and Alerts lists it instead.
+func TestUrgentOverEveryScreen(t *testing.T) {
+	t.Parallel()
+	f := setupWith(t, &stubHouse{alerts: map[string]house.Entity{
+		"binary_sensor.example_drain_pan": {State: "on", Changed: time.Date(2026, 12, 5, 10, 39, 0, 0, time.UTC), Labels: []string{"alert"},
+			Attributes: map[string]any{"severity": "urgent", "title": "Water at the air handler", "check": "Check the drain pan in the attic now."}},
+	}})
+
+	home := f.do(http.MethodGet, "/", true, nil).Body.String()
+	for _, want := range []string{`<body class="urgent">`, "Water at the air handler", "Since 10:39 a.m.", `href="/alerts">What to do`} {
+		if !strings.Contains(home, want) {
+			t.Errorf("Home is missing %q", want)
+		}
+	}
+	if strings.Contains(home, "urgent-band") {
+		t.Error("Home drew the band as well")
+	}
+
+	for _, path := range []string{"/maintenance", "/maintenance/log", "/water"} {
+		body := f.do(http.MethodGet, path, true, nil).Body.String()
+		if !strings.Contains(body, "urgent-band") || !strings.Contains(body, "Check the drain pan in the attic now. Since 10:39 a.m.") {
+			t.Errorf("%s has no Urgent band", path)
+		}
+	}
+
+	alerts := f.do(http.MethodGet, "/alerts", true, nil).Body.String()
+	if strings.Contains(alerts, "urgent-band") || !strings.Contains(alerts, "#g-urgent") || !strings.Contains(alerts, "Water at the air handler") {
+		t.Errorf("Alerts:\n%s", alerts)
+	}
+
+	// The refused page, without the session, says nothing about the house.
+	if body := f.do(http.MethodGet, "/", false, nil).Body.String(); strings.Contains(body, "air handler") {
+		t.Error("an Urgent alert shown without the session")
 	}
 }

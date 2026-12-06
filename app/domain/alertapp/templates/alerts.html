@@ -1,0 +1,47 @@
+{{/* Alerts, as design/mockups/screens-calm.html ("alerts"): what to see to
+   now, worst first; what is worth knowing; what cleared lately, quiet and
+   grey. Urgent is in the list here, so the band over other screens isn't
+   drawn on this one. */}}
+{{define "body-class"}}paper{{end}}
+{{define "title"}}Alerts{{end}}
+{{define "content"}}
+{{template "icons"}}
+{{template "bar" .Data.Bar}}
+<main class="body">
+  {{with .Data.Warning}}<p class="banner off">{{.}}</p>{{end}}
+  {{with .Data.Empty}}<p class="empty"><svg class="g ok" aria-hidden="true"><use href="#g-ok"/></svg> {{.}}</p>{{end}}
+  {{with .Data.Now}}
+  <h2>To see to</h2>
+  {{range .}}{{template "alert-row" .}}{{end}}
+  {{end}}
+  {{with .Data.Know}}
+  <h2>Worth knowing</h2>
+  {{range .}}
+  <div class="row past">
+    <svg class="g info" aria-hidden="true"><use href="#g-info"/></svg>
+    <div><p class="name">{{.Name}}</p>{{with .Check}}<p class="meta">{{.}}</p>{{end}}</div>
+    {{with .Link}}<a class="done" href="{{.Href}}">{{.Text}}</a>{{else}}<p class="when">{{.When}}</p>{{end}}
+  </div>
+  {{end}}
+  {{end}}
+  {{with .Data.Cleared}}
+  <h2>Cleared lately</h2>
+  {{range .}}
+  <div class="row past">
+    <svg class="g info" aria-hidden="true"><use href="#g-info"/></svg>
+    <p class="name">{{.Name}}</p>
+    <p class="when">{{.When}}</p>
+  </div>
+  {{end}}
+  {{end}}
+</main>
+{{end}}
+
+{{define "alert-row"}}<div class="row now">
+  <svg class="g {{.Icon}}" aria-hidden="true"><use href="#g-{{.Icon}}"/></svg>
+  <div>
+    <p class="name">{{.Name}}</p>
+    {{with .Check}}<p class="check">{{.}}</p>{{end}}
+  </div>
+  {{with .Link}}<a class="done" href="{{.Href}}">{{.Text}}</a>{{else}}<p class="when">{{.When}}</p>{{end}}
+</div>{{end}}

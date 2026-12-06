@@ -66,6 +66,39 @@ func exampleHouse(fake *hasstest.Server, loc *time.Location) {
 	fake.SetStatistics("sensor.example_outdoor_temperature", outdoor)
 
 	exampleTasks(fake, today)
+	exampleAlerts(fake, now)
+}
+
+// exampleAlerts is the invented house's alerts, as the mockup draws them:
+// a freeze forecast on, an update worth knowing, a thermostat that stopped
+// answering on Thursday and answers again, and the drain pan, dry until
+// -urgent says otherwise.
+func exampleAlerts(fake *hasstest.Server, now time.Time) {
+	alert := func(id, state, severity, title, check, cleared string) {
+		fake.SetState(id, state, map[string]any{"severity": severity, "title": title, "check": check, "cleared": cleared})
+		fake.SetLabels(id, "alert")
+	}
+
+	alert("binary_sensor.example_freeze", "on", "attention", "Freeze likely Tuesday night",
+		"A low of 30° is forecast. Drip a faucet at the far end of the house, and cover the hose bibs on Tuesday afternoon.", "")
+	alert("binary_sensor.example_update", "on", "info", "Home Assistant updated last night", "", "")
+	alert("binary_sensor.example_thermostat", "off", "attention", "The upstairs thermostat stopped answering",
+		"Its condensate float switch may have shut it off; check its power.", "it answers again")
+	fake.SetHistory("binary_sensor.example_thermostat", []hasstest.HistoryState{
+		{State: "off", At: now.Add(-5 * 24 * time.Hour)},
+		{State: "on", At: now.Add(-44 * time.Hour)},
+		{State: "off", At: now.Add(-42 * time.Hour)},
+	})
+	drainPan(fake, "off")
+}
+
+// drainPan sets the invented drain-pan leak sensor: Urgent when on.
+func drainPan(fake *hasstest.Server, state string) {
+	fake.SetState("binary_sensor.example_drain_pan", state, map[string]any{
+		"severity": "urgent", "title": "Water at the air handler",
+		"check": "Check the drain pan in the attic now.", "cleared": "the drain pan is dry",
+	})
+	fake.SetLabels("binary_sensor.example_drain_pan", "alert")
 }
 
 // exampleTasks is the invented maintenance board, as the mockup draws it,

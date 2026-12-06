@@ -104,6 +104,30 @@ no entity name in this repository.
 The change to Home Assistant's side is made from the site's records, through
 its change loop (`shrine-network`), one kind of alert at a time.
 
+## What the tablet reads (built, MVP PR 5)
+
+The contract the site's alert sensors meet, so a new alert needs no
+release:
+
+| | |
+|---|---|
+| **Which** | every entity with the label `alert` (label id), read from the registry's list for display, which a non-admin user may read. A binary sensor with a `severity` attribute is taken too, in case that list is refused to the tablet's user |
+| **On** | state `on`; `unavailable` or `unknown` is shown as Info, "no reading", and keeps Home's corner from saying "All well" |
+| `severity` | `urgent`, `attention` or `info`; Attention when missing |
+| `title` | a few words, "Water at the air handler"; the friendly name when missing |
+| `check` | what to check, one sentence (rule 1) |
+| `cleared` | optional: what it says once clear, "the drain pan is dry"; else "cleared" |
+| **Since** | the state's last change |
+| **Cleared lately** | Home Assistant's history of those entities, the last three days: each on that went off |
+
+The maintenance board's overdue and due-soon tasks are alerts the tablet
+makes itself from the board (doc 08), one line each on Alerts with the
+board a tap away; each overdue task counts in Home's corner.
+
+**Asked of the site**: the label and these attributes on the alert sensors
+as they are made, starting with the meter box freeze and the drain pans;
+and a check that the tablet's user can read the registry's list.
+
 ## Rules for every alert
 
 1. **It says what to check**, in a sentence a Father can act on.

@@ -86,6 +86,11 @@ type Entity struct {
 	State      string
 	Attributes map[string]any
 	Changed    time.Time
+
+	// Labels are the entity's labels in Home Assistant's registry, by id:
+	// how the site marks what an entity is for (the alerts, docs/09),
+	// without a list of names in this repository.
+	Labels []string
 }
 
 // Weather is today's forecast.
@@ -143,6 +148,7 @@ type House struct {
 	status    Status
 	since     time.Time
 	entities  map[string]Entity
+	labels    map[string][]string
 	weather   Weather
 	water     Month
 	heating   Month
@@ -250,6 +256,7 @@ func (h *House) session(ctx context.Context, conn *hass.Conn) error {
 		}
 	}
 
+	h.readLabels(ctx, conn)
 	h.readStats(ctx, conn)
 	tick := time.NewTicker(h.set.StatsEvery)
 	defer tick.Stop()
@@ -270,6 +277,7 @@ func (h *House) session(ctx context.Context, conn *hass.Conn) error {
 			h.applyForecast(raw)
 
 		case <-tick.C:
+			h.readLabels(ctx, conn)
 			h.readStats(ctx, conn)
 
 		case <-conn.Done():
@@ -303,6 +311,7 @@ func (h *House) Entity(id string) (Entity, bool) {
 	defer h.mu.Unlock()
 
 	e, ok := h.entities[id]
+	e.Labels = h.labels[id]
 	return e, ok
 }
 
@@ -315,7 +324,14 @@ func (h *House) Entities() map[string]Entity {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	return maps.Clone(h.entities)
+	out := maps.Clone(h.entities)
+	for id, l := range h.labels {
+		if e, ok := out[id]; ok {
+			e.Labels = l
+			out[id] = e
+		}
+	}
+	return out
 }
 
 // Command sends a command on the current connection: the way a Done is
@@ -515,6 +531,45 @@ func sameDay(a, b time.Time) bool {
 	ay, am, ad := a.Date()
 	by, bm, bd := b.Date()
 	return ay == by && am == bm && ad == bd
+}
+
+// readLabels reads which entities carry which labels, from the registry's
+// list for display: the one a non-admin user may read, as the frontend
+// does. Read when a session begins and with the statistics after, so a
+// label the site adds shows within a quarter of an hour. A failure keeps
+// what was known; the entities' own attributes still work without it.
+func (h *House) readLabels(ctx context.Context, conn *hass.Conn) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	raw, err := conn.Command(ctx, map[string]any{"type": "config/entity_registry/list_for_display"})
+	if err != nil {
+		h.set.Log.Warn("home assistant: the labels", "err", err)
+		return
+	}
+
+	var list struct {
+		Entities []struct {
+			ID     string   `json:"ei"`
+			Labels []string `json:"lb"`
+		} `json:"entities"`
+	}
+	if err := json.Unmarshal(raw, &list); err != nil {
+		h.set.Log.Warn("home assistant: the labels", "err", err)
+		return
+	}
+
+	labels := map[string][]string{}
+	for _, e := range list.Entities {
+		if len(e.Labels) > 0 {
+			labels[e.ID] = e.Labels
+		}
+	}
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.labels = labels
+	h.changed()
 }
 
 // readStats reads the month so far of water and heating, and last month's

@@ -141,11 +141,11 @@ func TestConnectedToHomeAssistant(t *testing.T) {
 		body, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
 
-		if strings.Contains(string(body), "Connected") && strings.Contains(string(body), "123") {
+		if strings.Contains(string(body), "All well") && strings.Contains(string(body), "123") {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("Home never said Connected with the water read:\n%s", body)
+			t.Fatalf("Home never said All well with the water read:\n%s", body)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}

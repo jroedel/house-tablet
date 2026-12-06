@@ -48,6 +48,8 @@ type Server struct {
 	stats      map[string][]map[string]any
 	forecasts  map[string][]map[string]any
 	todo       map[string][]map[string]any
+	labels     map[string][]string
+	history    map[string][]HistoryState
 	calls      []Call
 	onCall     func(Call)
 	conns      map[*conn]struct{}
@@ -69,6 +71,8 @@ func New(token string) *Server {
 		stats:      map[string][]map[string]any{},
 		forecasts:  map[string][]map[string]any{},
 		todo:       map[string][]map[string]any{},
+		labels:     map[string][]string{},
+		history:    map[string][]HistoryState{},
 		conns:      map[*conn]struct{}{},
 		versionStr: "2026.11.3",
 	}
@@ -193,6 +197,27 @@ func (s *Server) SetTodo(entity string, items []map[string]any) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.todo[entity] = items
+}
+
+// SetLabels sets an entity's labels in the registry, by label id.
+func (s *Server) SetLabels(entity string, labels ...string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.labels[entity] = labels
+}
+
+// HistoryState is one state in an entity's history.
+type HistoryState struct {
+	State string
+	At    time.Time
+}
+
+// SetHistory sets an entity's recorded states, oldest first, as
+// history/history_during_period answers them.
+func (s *Server) SetHistory(entity string, states []HistoryState) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.history[entity] = states
 }
 
 // OnCall runs f for every allowed service call, after it is recorded: a
@@ -355,6 +380,46 @@ func (s *Server) handle(c *conn, msg map[string]any) {
 				if rows != nil {
 					out[sid] = rows
 				}
+			}
+		}
+		s.mu.Unlock()
+		ok(out)
+
+	case "config/entity_registry/list_for_display":
+		var list []map[string]any
+		s.mu.Lock()
+		for id, l := range s.labels {
+			list = append(list, map[string]any{"ei": id, "lb": l})
+		}
+		s.mu.Unlock()
+		ok(map[string]any{"entity_categories": map[string]any{}, "entities": list})
+
+	case "history/history_during_period":
+		// As Home Assistant answers with minimal_response: the state in
+		// force at the start, then each change, "lu" in seconds.
+		start := parseTime(msg["start_time"])
+		end := parseTime(msg["end_time"])
+		out := map[string]any{}
+		s.mu.Lock()
+		ids, _ := msg["entity_ids"].([]any)
+		for _, v := range ids {
+			id, _ := v.(string)
+			var rows []map[string]any
+			for i, h := range s.history[id] {
+				if !end.IsZero() && !h.At.Before(end) {
+					break
+				}
+				if h.At.Before(start) {
+					if i+1 < len(s.history[id]) && !s.history[id][i+1].At.After(start) {
+						continue
+					}
+					rows = append(rows, map[string]any{"s": h.State, "lu": float64(start.UnixMilli()) / 1000})
+					continue
+				}
+				rows = append(rows, map[string]any{"s": h.State, "lu": float64(h.At.UnixMilli()) / 1000})
+			}
+			if rows != nil {
+				out[id] = rows
 			}
 		}
 		s.mu.Unlock()
