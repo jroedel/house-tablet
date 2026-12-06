@@ -1,0 +1,23 @@
+{{/* Home, as design/mockups/home-calm.html, before the core reads Home
+   Assistant: the corner and the side say plainly that the house is not
+   connected yet, rather than showing an "all well" nobody has checked. */}}
+{{define "content"}}
+<img class="mark" src="{{asset "img/isotype.png"}}" alt="">
+<img class="logo" src="{{asset "img/logo-negative.png"}}" alt="Schoenstatt Fathers">
+<p class="corner">
+  <svg viewBox="0 0 40 40" aria-hidden="true">
+    <circle cx="20" cy="20" r="17.5" fill="none" stroke="currentColor" stroke-width="2.5"/>
+    <circle cx="20" cy="12.5" r="2.4" fill="currentColor"/>
+    <rect x="18.2" y="17" width="3.6" height="12" rx="1.8" fill="currentColor"/>
+  </svg>
+  Not connected yet
+</p>
+<div class="clock">
+  <p class="time" data-clock-time>{{.Data.Time}}</p>
+  <p class="date" data-clock-date>{{.Data.Date}}</p>
+</div>
+<div class="side">
+  <p class="k">Water, heating and power</p>
+  <p class="waiting">They show here once the tablet is connected to the house.</p>
+</div>
+{{end}}

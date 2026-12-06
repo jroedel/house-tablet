@@ -1,0 +1,61 @@
+/* The look, as decided in docs/06-brand-and-look.md and mocked in
+   design/mockups/home-calm.html: Shrine blue from edge to edge, the isotype
+   faint behind it, and nothing asking for attention unless something needs
+   it. Sizes are CSS pixels in the Tab M9's WebView, 1072 x 640.
+
+   The fonts are the brand kit's, embedded in the app (doc 06, point 4); their
+   licences are beside them in fonts/. Named relative to this file, so they
+   are served from the stylesheet's own folder (app/sdk/page, Static). */
+
+@font-face { font-family: "Ubuntu"; font-weight: 300; src: url(fonts/Ubuntu-Light.ttf); }
+@font-face { font-family: "Ubuntu"; font-weight: 400; src: url(fonts/Ubuntu-Regular.ttf); }
+@font-face { font-family: "Inter"; font-weight: 400; src: url(fonts/Inter-Regular.otf); }
+
+:root {
+  /* The brand, as painted in the Identity Manual (brand kit, tokens.json). */
+  --blue: #293896;
+  --white: #FFFFFF;
+  --soft: rgba(255, 255, 255, .78);   /* secondary text on the blue: 6.4:1 */
+  --hair: rgba(255, 255, 255, .20);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+a { color: inherit; text-decoration: none; }
+
+html, body { height: 100%; }
+body { font-family: "Inter", sans-serif; -webkit-font-smoothing: antialiased;
+       background: var(--blue); color: var(--white);
+       position: relative; overflow: hidden;
+       /* A kiosk: nothing to select, nothing to drag, no callout on a long
+          press. The long press is the way out of the kiosk (docs/04), and a
+          text-selection handle appearing there would be in the way. */
+       user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+/* ---------- Home ---------- */
+
+/* The isotype behind everything, as on the manual's cover: one faint tint,
+   far larger than the logo, cut by the edge of the screen. An <img> with only
+   its width set, so its proportions are the artwork's. */
+.mark { position: absolute; width: 700px; height: auto; left: -30px; top: 150px; opacity: .075; pointer-events: none; }
+
+.logo { position: absolute; left: 48px; top: 40px; height: 46px; width: auto; }
+
+/* The corner: quiet unless an alert needs it (docs/09). */
+.corner { position: absolute; right: 40px; top: 34px; height: 56px; padding: 0 20px 0 14px; border-radius: 28px;
+          display: flex; align-items: center; gap: 12px; font: 400 21px/1 "Ubuntu", sans-serif; color: var(--soft); }
+.corner svg { width: 30px; height: 30px; }
+
+.clock { position: absolute; left: 48px; top: 190px; }
+.clock .time { font: 300 168px/0.9 "Ubuntu", sans-serif; letter-spacing: -4px; }
+.clock .date { font: 400 32px/1.2 "Ubuntu", sans-serif; margin-top: 20px; color: var(--soft); }
+
+/* Water and power: down the right-hand side, read when you stop. */
+.side { position: absolute; right: 40px; top: 128px; bottom: 40px; width: 300px; padding-left: 36px;
+        border-left: 1px solid var(--hair); display: flex; flex-direction: column; gap: 26px; }
+.side .k { font: 400 19px/1.3 "Inter", sans-serif; color: var(--soft); }
+.side .waiting { font: 400 21px/1.45 "Inter", sans-serif; color: var(--soft); }
+
+/* ---------- Not here ---------- */
+
+.refused { display: grid; place-items: center; text-align: center; padding: 48px; }
+.refused p { font: 400 28px/1.4 "Ubuntu", sans-serif; max-width: 640px; }

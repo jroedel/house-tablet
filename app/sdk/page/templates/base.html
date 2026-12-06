@@ -1,0 +1,18 @@
+{{/* The page around every screen. Nothing of a website's chrome: the kiosk
+   has no address bar, no menu and no footer, and a screen is the whole
+   1072 x 640 of the tablet (docs/06-brand-and-look.md). The script is loaded
+   only with the session, because the "not here" page needs none. */}}
+{{define "base"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{block "title" .}}House{{end}}</title>
+<link rel="stylesheet" href="{{.Stylesheet}}">
+{{if .Session}}<script type="module" src="{{.Script}}"></script>
+{{end}}</head>
+<body class="{{block "body-class" .}}{{end}}">
+{{block "content" .}}{{end}}
+</body>
+</html>
+{{end}}

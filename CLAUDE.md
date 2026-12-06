@@ -82,15 +82,15 @@ is still right for a config key, a string in a template, a word in `docs/`.
 
 ```sh
 make test-unit      # the Go core's tests, with -race. No network, no tablet, no real Home Assistant.
-make lint           # go vet + gofmt check
-make test           # both
+make lint           # go vet (here and for Android) + gofmt check
+make test           # both, and the pages' script tests (node --test)
 make vuln-check     # govulncheck. Needs the network.
 make go-check PKG=  # the after-editing-Go loop, on one package
-make apk            # gomobile bind, then the Gradle build: a debug APK signed with a throwaway key
-make update-e2e     # in an Android emulator: the previous APK updates itself to this one, as Device Owner
+make run            # the Go core on this machine; prints the address to open at 1072 x 640
+make aar            # gomobile bind: the core as build/core.aar, for arm64 and x86_64
+make apk            # then the Gradle build: a debug APK signed with a throwaway key (PR 2)
+make update-e2e     # in an Android emulator: the previous APK updates itself to this one, as Device Owner (PR 3)
 ```
-
-(These targets arrive with the skeleton milestone.)
 
 ## 4. Formatting is part of verifying, not a step of its own
 
