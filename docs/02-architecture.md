@@ -1,6 +1,6 @@
 # 02 — Architecture
 
-Status: drafting.
+Status: agreed (Jeff, 5 Dec 2026).
 
 ## Go on Android
 
@@ -114,28 +114,29 @@ downloaded without a credential.
 
 ## Open questions
 
-1. Shell and Go core (1), or pure Go (2)? **Proposed:** (1). Everything that
-   makes this a kiosk (Device Owner, lock task, installing updates, start at
-   boot) is an Android API, and reaching each through JNI from Go would be
-   more code than the Kotlin that calls it directly. The toolchain is proven
-   on the development machine (5 Dec 2026): `gomobile bind` builds an `.aar`
-   for arm64 and x86_64.
-2. How the shell and the core talk? **Proposed:** a few bound calls for the
-   core's life (`Start(configDir, dataDir)` returning the port and the
-   launch token, `Stop`, `Healthy`), and everything on the screen through
-   the local web app. **Built** (PR 1, 5 Dec 2026) in `mobile/`, with one
-   change: `Start` takes an `Options` (the two folders, the app's version,
-   and the tablet's time zone, which Go inside an Android app can't reliably
-   find for itself) and returns a `Session` (`port`, `origin`, `openURL`).
-   A second `Start` while the core runs hands back a fresh token for the
-   same core, for an activity Android recreated. The updater is all in the shell and never calls the
-   core except to ask, after an update, whether it is healthy (doc 12).
-   Anything the screens need from Android later (dimming at night, doc 03)
-   is a new bound call, which is a shell change and said so in its PR.
-3. Which Android API level is the minimum? **Proposed:** the tablet's own,
-   once its update is finished (doc 03, at least 33 for Android 13), and
-   build against the newest platform (36 today). Nothing needs more: the
-   Device Owner and lock task calls the kiosk uses are all older than
-   Android 13 (to check against the API reference as the shell is written).
-   A second tablet on an older Android would mean lowering it, which is
-   cheap if it is ever needed.
+1. Shell and Go core (1), or pure Go (2)? **Agreed** (5 Dec 2026): (1).
+   Everything that makes this a kiosk (Device Owner, lock task, installing
+   updates, start at boot) is an Android API, and reaching each through JNI
+   from Go would be more code than the Kotlin that calls it directly. The
+   toolchain is proven on the development machine (5 Dec 2026): `gomobile
+   bind` builds an `.aar` for arm64 and x86_64.
+2. How the shell and the core talk? **Agreed** (5 Dec 2026): a few bound
+   calls for the core's life (`Start(configDir, dataDir)` returning the port
+   and the launch token, `Stop`, `Healthy`), and everything on the screen
+   through the local web app. **Built** (PR 1, 5 Dec 2026) in `mobile/`,
+   with one change: `Start` takes an `Options` (the two folders, the app's
+   version, and the tablet's time zone, which Go inside an Android app can't
+   reliably find for itself) and returns a `Session` (`port`, `origin`,
+   `openURL`). A second `Start` while the core runs hands back a fresh token
+   for the same core, for an activity Android recreated. The updater is all
+   in the shell and never calls the core except to ask, after an update,
+   whether it is healthy (doc 12). Anything the screens need from Android
+   later (dimming at night, doc 03) is a new bound call, which is a shell
+   change and said so in its PR.
+3. Which Android API level is the minimum? **Agreed** (5 Dec 2026): the
+   tablet's own, once its update is finished (doc 03, at least 33 for
+   Android 13), and build against the newest platform (36 today). Nothing
+   needs more: the Device Owner and lock task calls the kiosk uses are all
+   older than Android 13 (to check against the API reference as the shell is
+   written). A second tablet on an older Android would mean lowering it,
+   which is cheap if it is ever needed.

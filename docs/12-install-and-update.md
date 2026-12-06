@@ -1,6 +1,8 @@
 # 12 — Install and update
 
-Status: drafting. Follows Scanner's doc 08 and reconcile-checks' doc 10
+Status: agreed (Jeff, 5 Dec 2026).
+
+Follows Scanner's doc 08 and reconcile-checks' doc 10
 (`../../reconcile-checks/docs/10-install-update-and-releases.md`), "Installing"
 and "Updating itself", wherever Android allows; what differs is written here.
 
@@ -56,33 +58,34 @@ would lose Device Owner. So, unlike reconcile-checks:
 
 ## Android's own system updates
 
-**Proposed:** as Device Owner the app sets a system update policy with a
-nightly window, 2:00 to 4:00, so Lenovo's updates install and restart the
-tablet when nobody is in the kitchen, rather than at any time or never.
+**Agreed** (5 Dec 2026): as Device Owner the app sets a system update policy
+with a nightly window, 2:00 to 4:00, so Lenovo's updates install and restart
+the tablet when nobody is in the kitchen, rather than at any time or never.
 Never postponed indefinitely: a tablet on the network with a signed-in Home
-Assistant user should take its security patches (doc 14). If a Lenovo
-update ever breaks the kiosk, the policy can freeze updates for a while,
-and that is a release like any other.
+Assistant user should take its security patches (doc 14). If a Lenovo update
+ever breaks the kiosk, the policy can freeze updates for a while, and that
+is a release like any other.
 
 ## Open questions
 
-1. Five minutes, or less often at night? **Proposed:** five minutes always.
-   Twelve requests an hour is well inside GitHub's sixty, the 304s cost
-   almost nothing, and a fix merged late at night is on the wall by
-   morning either way, so a night schedule would be code with no use.
-2. The quiet-minute rule before installing: right? **Proposed:** yes. An
-   update waits until the screen has been untouched for a minute and no
-   Done is in flight, then installs. The restart takes a few seconds and
-   the screen comes back on Home, which is where an untouched screen
-   already is (doc 05).
-3. Who is told when a version fails its health check? **Proposed:** in the
-   first version, the screen: the plain "a fix is on its way" screen also
-   shows the version, small, so a Father can read it to Jeff. Telling Jeff
-   by push notification through Home Assistant would be the tablet's second
-   write to HA, after Done, and doc 07 allows only Done; it can be added
-   when doc 07 decides that.
+1. Five minutes, or less often at night? **Agreed** (5 Dec 2026): five
+   minutes always. Twelve requests an hour is well inside GitHub's sixty,
+   the 304s cost almost nothing, and a fix merged late at night is on the
+   wall by morning either way, so a night schedule would be code with no
+   use.
+2. The quiet-minute rule before installing: right? **Agreed** (5 Dec 2026):
+   yes. An update waits until the screen has been untouched for a minute and
+   no Done is in flight, then installs. The restart takes a few seconds and
+   the screen comes back on Home, which is where an untouched screen already
+   is (doc 05).
+3. Who is told when a version fails its health check? **Agreed** (5 Dec
+   2026): in the first version, the screen: the plain "a fix is on its way"
+   screen also shows the version, small, so a Father can read it to Jeff.
+   Telling Jeff by push notification through Home Assistant would be the
+   tablet's second write to HA, after Done, and doc 07 allows only Done; it
+   can be added when doc 07 decides that.
 4. Is Ed25519 over `SHA256SUMS`, as in Scanner, worth keeping as a second
-   check beside the APK certificate? **Proposed:** no. Android itself
-   refuses an APK not signed by the installed app's key, so a second key
-   would guard against nothing the first doesn't, and it would be one more
-   secret for a person to keep and not lose.
+   check beside the APK certificate? **Agreed** (5 Dec 2026): no. Android
+   itself refuses an APK not signed by the installed app's key, so a second
+   key would guard against nothing the first doesn't, and it would be one
+   more secret for a person to keep and not lose.

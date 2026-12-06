@@ -17,11 +17,11 @@ slowly, pulled from somewhere rather than kept in sexton's file.
 | Doc | What it decides | Status |
 |---|---|---|
 | **Foundation** | | |
-| [01 Overview](01-overview.md) | What it is for, who uses it, what is in and out, the order of work | drafting |
-| [02 Architecture](02-architecture.md) | Go on Android, the local web app, the code's layout, where files live on the tablet | drafting |
+| [01 Overview](01-overview.md) | What it is for, who uses it, what is in and out, the order of work | **agreed** |
+| [02 Architecture](02-architecture.md) | Go on Android, the local web app, the code's layout, where files live on the tablet | **agreed** |
 | **The device** | | |
-| [03 The tablet](03-the-tablet.md) | The hardware, the wall, power, the screen, the network it joins | drafting |
-| [04 Provisioning and kiosk](04-provisioning-and-kiosk.md) | Factory reset to a locked kiosk over adb, and getting back in | drafting |
+| [03 The tablet](03-the-tablet.md) | The hardware, the wall, power, the screen, the network it joins | **agreed** |
+| [04 Provisioning and kiosk](04-provisioning-and-kiosk.md) | Factory reset to a locked kiosk over adb, and getting back in | **agreed** |
 | **What it shows** | | |
 | [05 Screens](05-screens.md) | The screens, how each behaves, the words on them | outline |
 | [06 Brand and look](06-brand-and-look.md) | The Schoenstatt Fathers brand made for this screen | drafting |
@@ -34,8 +34,8 @@ slowly, pulled from somewhere rather than kept in sexton's file.
 | **Credentials** | | |
 | [11 Secrets and credentials](11-secrets-and-credentials.md) | What it holds, where it pulls it from, rotation, keeping it on the tablet | outline |
 | **Delivery** | | |
-| [12 Install and update](12-install-and-update.md) | First install over adb; the shell's updater; no downgrade, so forward-only fixes | drafting |
-| [13 Releases and CI](13-releases-and-ci.md) | Push to deploy: PR, checks, merge, signed release, the tablet; the emulator update test; the signing key | drafting |
+| [12 Install and update](12-install-and-update.md) | First install over adb; the shell's updater; no downgrade, so forward-only fixes | **agreed** |
+| [13 Releases and CI](13-releases-and-ci.md) | Push to deploy: PR, checks, merge, signed release, the tablet; the emulator update test; the signing key | **agreed** |
 | [14 Threat model and privacy](14-threat-model-and-privacy.md) | A signed-in device on a kitchen wall | outline |
 | **Later** | | |
 | [15 Later](15-later.md) | What was considered and left out of the first version | outline |

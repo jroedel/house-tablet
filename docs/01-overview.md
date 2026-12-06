@@ -1,6 +1,6 @@
 # 01 — Overview
 
-Status: drafting.
+Status: agreed (Jeff, 5 Dec 2026).
 
 ## What it is for
 
@@ -76,7 +76,8 @@ status, the weather, and the rest of the ideas.
 
 1. Where in the kitchen, and at what height? (Jeff's to answer; it decides
    the mount and the power, doc 03, but nothing in the skeleton.)
-2. Is the first version all three parts? **Proposed:** yes, built in the
-   order above; the maintenance board alone proves the whole path (reading
-   Home Assistant, writing to it, the look, updates reaching the wall), and
-   each part after it is a pull request on a pipeline that already works.
+2. Is the first version all three parts? **Agreed** (5 Dec 2026): yes, built
+   in the order above; the maintenance board alone proves the whole path
+   (reading Home Assistant, writing to it, the look, updates reaching the
+   wall), and each part after it is a pull request on a pipeline that
+   already works.

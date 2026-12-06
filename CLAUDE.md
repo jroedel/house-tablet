@@ -20,10 +20,11 @@ comment on the issue, or in a new issue, rather than being decided on the
 way; the docs' **Open questions** are where the answer is recorded once it
 is given. Issues are public, like the code: no real data in them.
 
-**This project is being specified.** The first build milestone is the
-skeleton and push to deploy ([`docs/01`](docs/01-overview.md), "The order of
-work"), so that every later pull request reaches the wall within minutes of
-its merge ([`docs/13`](docs/13-releases-and-ci.md)).
+**The skeleton and push to deploy are built and on the wall** (5 Dec
+2026): every merge that changes the app is a signed release, and the tablet
+installs it by itself ([`docs/13`](docs/13-releases-and-ci.md)). Next, in
+the order of [`docs/01`](docs/01-overview.md), "The order of work": docs
+05–11 agreed and the front-end design, then the screens.
 
 The rules below follow [Scanner](../scanner/CLAUDE.md) and
 [reconcile-checks](../reconcile-checks/CLAUDE.md), which took them from

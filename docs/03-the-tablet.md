@@ -1,6 +1,6 @@
 # 03 — The tablet
 
-Status: drafting.
+Status: agreed (Jeff, 5 Dec 2026).
 
 ## The candidate
 
@@ -67,16 +67,17 @@ open question 4.
 
 ## Open questions
 
-1. Its Android version once updated, its security patch level, and whether
-   Lenovo still updates it. Read over adb
+1. ~~Its Android version once updated, its security patch level.~~
+   Android 13 (API 33), patch 2026-01-05, read 5 Dec 2026. Whether Lenovo
+   still updates it is watched from here on. Read over adb
    (`getprop ro.build.version.release`, `ro.build.version.sdk`,
    `ro.build.version.security_patch`), which changes nothing. It sets the
    app's minimum API level (doc 02) and the emulator CI tests on (doc 13).
 2. ~~Can the PIN bug be avoided by never setting a PIN?~~ Yes: no screen
    lock, ever (above).
-3. Wired or Wi-Fi? **Proposed:** Wi-Fi first. The tablet has one USB-C port
-   and it is needed for power; wired means an adapter that passes power
-   through, one more part on the wall to fail. If Wi-Fi in the kitchen
+3. Wired or Wi-Fi? **Agreed** (5 Dec 2026): Wi-Fi first. The tablet has one
+   USB-C port and it is needed for power; wired means an adapter that passes
+   power through, one more part on the wall to fail. If Wi-Fi in the kitchen
    proves unreliable, the adapter is the fix, and nothing in the app
    changes.
 4. Does the WebView keep updating with no Google account on the tablet?
