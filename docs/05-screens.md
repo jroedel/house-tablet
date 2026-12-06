@@ -1,6 +1,6 @@
 # 05 — Screens
 
-Status: drafting.
+Status: agreed (Jeff, 6 Dec 2026).
 
 Our own screens (Jeff, 5 Dec 2026), drawn by the Go local web app (doc 02)
 from Home Assistant's data (doc 07). This doc decides what is on them and
@@ -40,8 +40,8 @@ list. Three parts (doc 01), and a Home that sums them up.
 - An Urgent alert shows over whatever screen is open (doc 09).
 
 - Back to Home after a minute untouched.
-- **On during the day, off at 8 p.m.** (Jeff, 5 Dec 2026). When it comes
-  on in the morning is doc 03's open question 5. An Urgent alert wakes it
+- **On from 9 a.m., off at 8 p.m.** (Jeff, 5 and 6 Dec 2026; doc 03,
+  open question 5). An Urgent alert wakes it
   at any hour.
 - Dimming through the day (doc 03); no night look, since it is off
   (doc 06).
@@ -55,22 +55,22 @@ Short, plain, in English; the job's own description shown with it (from
 
 ## Open questions
 
-1. English only, or Spanish and German as well for some Fathers?
-   **Proposed:** English only in the first version. The words live in the
-   templates, one place, so a second language is a later pull request and
-   costs the first version nothing; the screens are mostly numbers, times
-   and a few short words, which carry across languages better than
+1. English only, or Spanish and German as well for some Fathers? **Agreed**
+   (Jeff, 6 Dec 2026): English only in the first version. The words live in
+   the templates, one place, so a second language is a later pull request
+   and costs the first version nothing; the screens are mostly numbers,
+   times and a few short words, which carry across languages better than
    sentences do.
-2. Who can press Done: anyone at the tablet? **Proposed:** yes. The tablet
-   is in the Fathers' own kitchen, and whoever cleaned the lint housing is
-   the one standing there. Home Assistant records it as done by the
-   tablet's user; the log says when, not who, and a name to pick from would
-   be one more step for no use the board has.
-3. Is a confirmation needed before Done is recorded? **Proposed:** the
-   date choice is the confirmation. **Done** never records anything by
-   itself: it opens "Done today?" with **Today** (large), **Another date**
-   and **Cancel**. A stray touch, a sleeve or a child's finger, records
-   nothing; a deliberate Done is two taps. No undo after that: undoing
-   would mean the tablet deleting from the log, a second write to Home
-   Assistant that doc 07 doesn't allow, and the log is meant to be the
-   record nobody can clear.
+2. Who can press Done: anyone at the tablet? **Agreed** (6 Dec 2026): yes.
+   The tablet is in the Fathers' own kitchen, and whoever cleaned the lint
+   housing is the one standing there. Home Assistant records it as done by
+   the tablet's user; the log says when, not who, and a name to pick from
+   would be one more step for no use the board has.
+3. Is a confirmation needed before Done is recorded? **Agreed** (6 Dec
+   2026): the date choice is the confirmation. **Done** never records
+   anything by itself: it opens "Done today?" with **Today** (large),
+   **Another date** and **Cancel**. A stray touch, a sleeve or a child's
+   finger, records nothing; a deliberate Done is two taps. No undo after
+   that: undoing would mean the tablet deleting from the log, a second write
+   to Home Assistant that doc 07 doesn't allow, and the log is meant to be
+   the record nobody can clear.

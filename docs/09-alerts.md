@@ -1,7 +1,10 @@
 # 09 — Alerts
 
-Status: drafting. The three severities and their colours are **agreed**
-(Jeff, 5 Dec 2026: "red only for Urgent"); the open questions below are not.
+Status: agreed (Jeff, 6 Dec 2026).
+
+The three severities and their colours were agreed first (Jeff, 5 Dec 2026:
+"red only for Urgent"); the rest, with the answers to the open questions
+below, on 6 Dec 2026.
 
 **Three severities: Urgent, Attention and Info.** Each one asks for a
 different response from the people in the house, and each one reaches them
@@ -77,9 +80,9 @@ alerts go to Jeff's phone only today. **Urgent goes to the maintainers**
 (Jeff, 6 Dec 2026): several people, whose list is kept in Home Assistant,
 not here, so adding or removing someone is a change in Home Assistant with
 no release, and no name is ever in this public repository. How Home
-Assistant holds the list (a notification group, or a label on people) is
-the site's to choose, through its loop (`../shrine-network`); the tablet
-neither reads nor sends to it.
+Assistant holds the list (a notification group, or a label on people) is the
+site's to choose, through its loop (`../shrine-network`); the tablet neither
+reads nor sends to it.
 
 **When the tablet can't reach Home Assistant**, that is not an alert from
 the house; the tablet says so itself and never shows a green it can't vouch
@@ -119,21 +122,22 @@ its change loop (`shrine-network`), one kind of alert at a time.
    the app?~~ The maintainers, a list kept in Home Assistant (Jeff, 6 Dec
    2026; "Who sees it", above). Attention stays with Jeff's phone unless
    he says otherwise.
-2. **Does the tablet make a sound for Urgent**, and at night too? A sound
-   in an empty kitchen at 3 a.m. helps nobody; the phone alarm is what
-   wakes someone. **Proposed:** one chime when an Urgent alert begins,
-   during the hours the screen is on, and never repeated; silent at night,
-   when the screen wakes but the phone is what wakes a person. A chime that
-   repeats in an empty kitchen gets the tablet unplugged.
+2. **Does the tablet make a sound for Urgent**, and at night too? A sound in
+   an empty kitchen at 3 a.m. helps nobody; the phone alarm is what wakes
+   someone. **Agreed** (Jeff, 6 Dec 2026): one chime when an Urgent alert
+   begins, during the hours the screen is on, and never repeated; silent at
+   night, when the screen wakes but the phone is what wakes a person. A
+   chime that repeats in an empty kitchen gets the tablet unplugged.
 3. **Can a Father acknowledge an alert on the tablet** ("I've seen it"), and
-   does that hide it, or only mark who saw it? **Proposed:** not in the
-   first version. It would be the tablet's second write to Home Assistant,
-   after Done, and doc 07 allows only Done; and an alert that a touch hides
-   is still a burst pipe. An alert leaves the screen when its sensor
-   clears, and stays in "cleared in the last days".
+   does that hide it, or only mark who saw it? **Agreed** (6 Dec 2026): not
+   in the first version. It would be the tablet's second write to Home
+   Assistant, after Done, and doc 07 allows only Done; and an alert that a
+   touch hides is still a burst pipe. An alert leaves the screen when its
+   sensor clears, and stays in "cleared in the last days".
 4. **The thresholds of the planned water alerts** (how heavy is a burst, how
    much flow is "all night"), to set from the meter's own history (doc 10).
-   **Proposed:** from the history since 2020: the highest hour of ordinary
-   indoor use, and the lowest night-time flow on nights nobody was up, give
-   a first threshold each, proposed with their numbers in the site's loop.
-   The sensors are Home Assistant's; the tablet only shows them.
+   **Agreed** (6 Dec 2026): from the history since 2020: the highest hour of
+   ordinary indoor use, and the lowest night-time flow on nights nobody was
+   up, give a first threshold each, proposed with their numbers in the
+   site's loop. The sensors are Home Assistant's; the tablet only shows
+   them.

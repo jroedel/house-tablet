@@ -1,6 +1,6 @@
 # 10 — Water and power
 
-Status: drafting.
+Status: agreed (Jeff, 6 Dec 2026).
 
 How much water and power the house uses, measured against itself: this
 month so far against the same day last month and last year, in gallons,
@@ -8,6 +8,9 @@ kWh and dollars (Jeff, 30 Nov 2026). Calendar months are the yardstick
 because they are fixed, and the bills come in them. Jeff calls this
 **ecological monitoring**: the point is to use less, and to see whether a
 change worked.
+
+**In this order** (Jeff, 6 Dec 2026): **water first**, then electricity,
+and the heating's propane last, if at all.
 
 ## Water
 
@@ -63,9 +66,10 @@ compare a building with itself across years.
 1. **Run hours per degree-day**, per system, from now. Home Assistant
    already records when each system heats or cools (since 30 Nov 2026),
    and the outdoor temperature from the forecast service, hourly.
-2. **Therms per heating degree-day**, since the house is heated by gas
-   (Jeff, 6 Dec 2026), and **kWh per cooling degree-day** once the
-   electric utility's data is in.
+2. **kWh per cooling degree-day** once the electric utility's data is in.
+   The heating burns propane from a tank, refilled now and then, with no
+   meter known (Jeff, 6 Dec 2026), so the heating stays in run hours; fuel
+   for it is open question 6, and last.
 
 **What is ours, after a year**: the house's own expected use. With a full
 year of daily run time against outdoor temperature, each system gets its
@@ -96,7 +100,7 @@ against others; neither says whether this winter was run better than last.
 | Set points and holds per zone | Yes, since 30 Nov 2026 |
 | Outdoor temperature, hourly | Yes, from the forecast service; the outdoor thermometer, which measures the real thing, has been silent since 4 Dec 2026 |
 | Electricity, daily | No: needs the utility sign-in |
-| Gas, for the heating (Jeff, 6 Dec 2026) | No: where it can come from is open question 6 |
+| Propane, for the heating (Jeff, 6 Dec 2026) | No, and last in priority: a buried tank, refilled now and then, no meter known (open question 6) |
 | Each system's capacity and stages | No: read off the outdoor units and furnaces, to turn run hours into energy |
 
 So the earliest a rating can be defined is **December 2027**, from the
@@ -106,30 +110,29 @@ and degree-days this month.
 ## Open questions
 
 1. ~~**What heats the house**: gas furnaces, heat pumps, or electric
-   strips, per system?~~ Gas (Jeff, 6 Dec 2026). The heating's rating is in
-   therms, the cooling's in kWh.
+   strips, per system?~~ Gas heaters, on propane from a buried tank (Jeff,
+   6 Dec 2026). The heating is rated by run hours, the cooling by run hours
+   and then kWh.
 2. **The utility sign-in** for daily electricity (Jeff's to give). Jeff is
    getting access (6 Dec 2026).
 3. **Water and power rates** for the dollar figures: from the bills, or the
-   utilities' published rates? **Proposed:** the published rate schedules,
-   kept as configuration (doc 11), not code, and checked once against a
-   real bill; a rate change is then a setting, and the screen says
+   utilities' published rates? **Agreed** (6 Dec 2026): the published rate
+   schedules, kept as configuration (doc 11), not code, and checked once
+   against a real bill; a rate change is then a setting, and the screen says
    "about", since taxes and fixed charges are left out.
 4. **Last year's power**: how far back the utility's data goes when it is
    first connected.
 5. **The rating's words**: is "12% less than usual for this weather" the
    form the Fathers would read, or a simpler three-way (better, as usual,
-   worse)? **Proposed:** the three-way words as the headline ("Better than
-   usual for this weather"), with the percentage small beside them for
-   whoever wants it. Read from across a kitchen, the words carry; a
+   worse)? **Agreed** (6 Dec 2026): the three-way words as the headline
+   ("Better than usual for this weather"), with the percentage small beside
+   them for whoever wants it. Read from across a kitchen, the words carry; a
    difference within a few percent is "as usual", so the rating doesn't
    flicker on noise. Decided with the rating itself, after a year of data.
-6. **Where the gas use comes from**, now that the heating is gas: the gas
-   utility's own data, if it has a Home Assistant integration or a portal
-   like the water meter's, or the monthly bill. **Proposed:** the bill to
-   start, a month's therms against that billing period's heating
-   degree-days, which is enough for the rating's yearly line; the utility's
-   data if it turns out to have one, and then gas on the screen beside
-   water and power, as Jeff decides. The run hours per degree-day (above)
-   need no gas data at all, so the tablet has something to show from the
-   first winter either way.
+6. **The propane, if ever** (last, after water and electricity; Jeff,
+   6 Dec 2026). The tank is buried and refilled now and then; whether it has
+   a meter isn't known, so daily use can't be read. If it comes: the
+   refills, gallons and dates from the supplier's bills, against the
+   heating degree-days between them, which is enough for a yearly line and
+   nothing finer. Until then the heating's run hours per degree-day
+   (above) need no fuel data at all.
