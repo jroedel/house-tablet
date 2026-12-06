@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jroedel/house-tablet/app/sdk/page"
 	"github.com/jroedel/house-tablet/business/sdk/house"
 )
 
@@ -87,7 +88,7 @@ func TestTheSide(t *testing.T) {
 
 func TestWords(t *testing.T) {
 	for in, want := range map[float64]string{0: "0", 999: "999", 1000: "1,000", 2870.4: "2,870", 1234567: "1,234,567", -1500: "-1,500"} {
-		if got := thousands(in); got != want {
+		if got := page.Thousands(in); got != want {
 			t.Errorf("thousands(%v) = %q; want %q", in, got, want)
 		}
 	}

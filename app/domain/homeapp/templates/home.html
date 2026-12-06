@@ -38,17 +38,15 @@
   <p class="date" data-clock-date data-ink>{{.Data.Date}}</p>
   {{with .Data.Weather}}<p class="weather"><svg aria-hidden="true"><use href="#w-{{.Icon}}"/></svg>{{if .Words}}{{.Words}} {{end}}<span class="temps">{{.Temps}}</span></p>{{end}}
 </div>
-<div class="side{{if .Data.Stale}} stale{{end}}">
-{{if .Data.Configured}}{{range .Data.Side}}
+{{if .Data.Configured}}<a class="side{{if .Data.Stale}} stale{{end}}" href="/water">{{range .Data.Side}}
   <div class="measure{{if .Muted}} muted{{end}}">
     <p class="k">{{.Label}}</p>
     <p class="v">{{.Value}}{{if .Unit}}<small>{{.Unit}}</small>{{end}}</p>
     {{if .AsOf}}<p class="age">{{.AsOf}}</p>{{else if .Note}}<p class="c">{{.Note}}</p>{{end}}
   </div>
-{{end}}{{else}}
+{{end}}</a>{{else}}<div class="side">
   <p class="k">Water, heating and power</p>
   <p class="waiting">They show here once the tablet is connected to the house.</p>
-{{end}}
-</div>
+</div>{{end}}
 {{if .Data.Configured}}<nav class="ways"><a href="/maintenance">Maintenance</a></nav>{{end}}
 {{end}}

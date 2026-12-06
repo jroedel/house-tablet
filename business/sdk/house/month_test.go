@@ -21,9 +21,9 @@ func TestMonthWindows(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		ts, ls, le := monthWindows(c.now)
+		ts, ls, le := MonthWindows(c.now)
 		if !ts.Equal(c.thisStart) || !ls.Equal(c.lastStart) || !le.Equal(c.lastEnd) {
-			t.Errorf("monthWindows(%v) = %v, %v, %v; want %v, %v, %v", c.now, ts, ls, le, c.thisStart, c.lastStart, c.lastEnd)
+			t.Errorf("MonthWindows(%v) = %v, %v, %v; want %v, %v, %v", c.now, ts, ls, le, c.thisStart, c.lastStart, c.lastEnd)
 		}
 	}
 }

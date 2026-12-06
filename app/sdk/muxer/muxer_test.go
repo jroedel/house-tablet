@@ -120,6 +120,8 @@ func TestTheGates(t *testing.T) {
 	}{
 		{"no session", "/", false, nil, http.StatusUnauthorized},
 		{"the events stream, with no session", "/events", false, nil, http.StatusUnauthorized},
+		{"Water and power, with no session", "/water", false, nil, http.StatusUnauthorized},
+		{"Maintenance, with no session", "/maintenance", false, nil, http.StatusUnauthorized},
 		{"the events stream, by another name for this server", "/events", true, func(r *http.Request) { r.Host = "evil.example:7461" }, http.StatusMisdirectedRequest},
 		{"DNS rebinding: another name for this server", "/", true, func(r *http.Request) { r.Host = "evil.example:7461" }, http.StatusMisdirectedRequest},
 		{"localhost is not the address the WebView uses", "/", true, func(r *http.Request) { r.Host = "localhost:7461" }, http.StatusMisdirectedRequest},
@@ -225,6 +227,8 @@ func (*stubHouse) Snapshot() house.Snapshot { return house.Snapshot{Status: hous
 
 func (*stubHouse) Changes() (<-chan struct{}, func()) { return make(chan struct{}), func() {} }
 
+func (*stubHouse) Config() house.Config { return house.Config{} }
+
 func (*stubHouse) Entities() map[string]house.Entity {
 	return map[string]house.Entity{
 		"sensor.washer_clean":                   {State: "overdue", Attributes: map[string]any{"friendly_name": "Washer clean", "room": "Laundry", "next_due": "2026-12-03"}},
@@ -265,6 +269,7 @@ func TestMaintenance(t *testing.T) {
 		{"/maintenance/washer_clean/done", "done today?"},
 		{"/maintenance/washer_clean/when", "Earlier"},
 		{"/maintenance/log", "Washer clean"},
+		{"/water", "once the tablet is connected"},
 	}
 	for _, p := range pages {
 		w := f.do(http.MethodGet, p.path, true, nil)

@@ -25,8 +25,9 @@
 //     program and not the WebView; it says the version and nothing else.
 //   - /open is how a session begins (app/domain/launchapp).
 //
-// Behind the session: Home, and /events, the stream that tells the page the
-// house has changed (app/sdk/live).
+// Behind the session: Home; /events, the stream that tells the page the
+// house has changed (app/sdk/live); Maintenance, whose Done is the one
+// write; and Water and power.
 //
 // Copied from reconcile-checks' muxer, less its routes.
 package muxer
@@ -41,11 +42,13 @@ import (
 	"github.com/jroedel/house-tablet/app/domain/homeapp"
 	"github.com/jroedel/house-tablet/app/domain/launchapp"
 	"github.com/jroedel/house-tablet/app/domain/maintenanceapp"
+	"github.com/jroedel/house-tablet/app/domain/usageapp"
 	"github.com/jroedel/house-tablet/app/sdk/health"
 	"github.com/jroedel/house-tablet/app/sdk/live"
 	"github.com/jroedel/house-tablet/app/sdk/mid"
 	"github.com/jroedel/house-tablet/app/sdk/page"
 	"github.com/jroedel/house-tablet/business/domain/task/taskbus"
+	"github.com/jroedel/house-tablet/business/domain/usage/usagebus"
 	"github.com/jroedel/house-tablet/business/sdk/house"
 	"github.com/jroedel/house-tablet/foundation/web"
 )
@@ -89,12 +92,15 @@ type House interface {
 	Changes() (<-chan struct{}, func())
 	Entities() map[string]house.Entity
 	Command(ctx context.Context, cmd map[string]any) (json.RawMessage, error)
+	Config() house.Config
 }
 
 // noHouse is a house never configured: nothing in it, nothing changes.
 type noHouse struct{}
 
 func (noHouse) Snapshot() house.Snapshot { return house.Snapshot{Status: house.NotConfigured} }
+
+func (noHouse) Config() house.Config { return house.Config{} }
 
 func (noHouse) Changes() (<-chan struct{}, func()) { return make(chan struct{}), func() {} }
 
@@ -131,6 +137,13 @@ func New(cfg Config) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	water, err := usageapp.New(usageapp.Config{
+		Log: cfg.Log, Render: cfg.Render, House: cfg.House, Location: cfg.Location, Now: cfg.Now,
+		Usage: usagebus.New(cfg.House, cfg.House.Config(), cfg.Now, cfg.Location),
+	})
+	if err != nil {
+		return nil, err
+	}
 
 	app.HandleFunc("GET /{$}", home.Home)
 	app.HandleFunc("GET /events", live.Handler(cfg.House.Changes))
@@ -139,6 +152,7 @@ func New(cfg Config) (http.Handler, error) {
 	app.HandleFunc("GET /maintenance/{task}/done", maintenance.DoneSheet)
 	app.HandleFunc("GET /maintenance/{task}/when", maintenance.WhenSheet)
 	app.HandleFunc("POST /maintenance/{task}/done", maintenance.Done)
+	app.HandleFunc("GET /water", water.Water)
 
 	// The open routes.
 	root := http.NewServeMux()

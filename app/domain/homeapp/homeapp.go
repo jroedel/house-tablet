@@ -159,7 +159,7 @@ func view(now time.Time, s house.Snapshot, loc *time.Location) View {
 	water := Measure{Label: "Water this month", Unit: "gallons"}
 	switch {
 	case s.Water.Known:
-		water.Value = thousands(s.Water.Value)
+		water.Value = page.Thousands(s.Water.Value)
 		if s.Water.HasLastMonth {
 			water.Note = compare(s.Water.Value, s.Water.LastMonth)
 		}
@@ -173,7 +173,7 @@ func view(now time.Time, s house.Snapshot, loc *time.Location) View {
 	heating := Measure{Label: "Heating this month", Unit: "hours"}
 	switch {
 	case s.Heating.Known:
-		heating.Value = thousands(s.Heating.Value)
+		heating.Value = page.Thousands(s.Heating.Value)
 		if v.Stale {
 			heating.AsOf = asOf(s.Heating.AsOf.In(loc), now)
 		}
@@ -256,25 +256,6 @@ func compare(this, last float64) string {
 	default:
 		return fmt.Sprintf("%d%% more than last month so far", int(math.Round(pct)))
 	}
-}
-
-// thousands is a whole number with commas: 2870.4 is "2,870".
-func thousands(f float64) string {
-	n := int64(math.Round(f))
-	s := strconv.FormatInt(max(n, -n), 10)
-
-	var out []byte
-	for i, c := range []byte(s) {
-		if i > 0 && (len(s)-i)%3 == 0 {
-			out = append(out, ',')
-		}
-		out = append(out, c)
-	}
-
-	if n < 0 {
-		return "-" + string(out)
-	}
-	return string(out)
 }
 
 // asOf is how old a value is, in a kitchen's words: "As of 9:15 this

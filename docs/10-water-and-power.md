@@ -107,6 +107,24 @@ So the earliest a rating can be defined is **December 2027**, from the
 first full year. Until then the tablet shows the plain numbers: run hours
 and degree-days this month.
 
+## What the tablet reads
+
+Water and power (built, MVP PR 4) reads only Home Assistant's long-term
+statistics, hourly, named in the `house` setting (doc 11), and keeps what
+it read for ten minutes:
+
+| Setting | A statistic of | Today |
+|---|---|---|
+| `water.meter` | the city meter, gallons, rising | built (5 Dec 2026) |
+| `water.irrigation` | the controller's flow, gallons, rising | **asked of the site**, if not already a statistic |
+| `heating` | each system's run time, hours, rising | **asked of the site**: a sensor HA keeps statistics for (`state_class` total or total_increasing), not only its history |
+| `outdoor` | the outdoor temperature, a measurement | **asked of the site**: the forecast's temperature as a sensor with statistics, until the outdoor thermometer speaks again |
+
+Indoor is the meter less irrigation in the same hour, never below zero.
+Degree-days are counted on the month's whole days, from the mean of each
+day's hours, against 65 °F. A month the meter has no record of shows no
+comparison rather than a comparison with zero.
+
 ## Open questions
 
 1. ~~**What heats the house**: gas furnaces, heat pumps, or electric
