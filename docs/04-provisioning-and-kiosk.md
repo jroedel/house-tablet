@@ -159,7 +159,7 @@ The proof's tablet, with the proof's app gone: no accounts, no screen lock.
 | 6. The kiosk | applied on the first start: 28 of 28 listed apps hidden, the restrictions set |
 | 7. Checked | the only owner; v0.1.0 (versionCode 100); lock task `LOCKED`; the core started, `/healthz` 200; Home drawn with its fonts and logo |
 | 8. Updates itself | yes: v0.1.1, from the next merge (#12), installed with no tap at 00:01 on 6 Dec; "the core is healthy"; still Device Owner, lock task back on by itself |
-| 9. adb authorization | the timeout is Jeff's to turn off over adb (`settings put global adb_allowed_connection_time 0`), since the kiosk hides Developer options |
+| 9. adb authorization | the timeout turned off by Jeff over adb (`settings put global adb_allowed_connection_time 0`, read back as 0, 6 Dec), since the kiosk hides Developer options |
 
 What it taught:
 
