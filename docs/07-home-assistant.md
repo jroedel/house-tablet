@@ -11,7 +11,7 @@ a non-admin user for it.
 
 ## How the tablet talks to it (to write)
 
-- **Its own HA user, not an admin**, with a long-lived token (doc 11).
+- **Its own HA user, not an admin**, with a long-lived token (doc 11, "The tablet's Home Assistant credential: what the site makes").
 - **The websocket API**: subscribe to the entities the screens show, so they
   change as HA does, rather than polling.
 - **What it reads**:
