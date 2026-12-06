@@ -93,8 +93,8 @@ tablet's.
   vault, and one GitHub secret; agents never touch it (CLAUDE.md, section
   6).
 - *Jeff's GitHub account*: whoever controls the repository controls what
-  the release workflow signs. Two-factor sign-in on the account,
-  protection on `main`, and the review of every pull request are what
+  the release workflow signs. Two-factor sign-in on the account (on:
+  Jeff, 6 Dec 2026), protection on `main`, and the review of every pull request are what
   stand in the way; the review is the last gate before the wall.
 - *The key lost or leaked*: Android installs an update only if it is
   signed with the installed app's key, so a lost key means the tablet takes
