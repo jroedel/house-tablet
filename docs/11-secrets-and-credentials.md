@@ -64,6 +64,16 @@ site's loop reads back):
 The results go in `inventory/changes.md`, and their answers to doc 07's
 question 1 come back here.
 
+**Minted** (6 Dec 2026, 00:29 Central; the site's `changes.md`, by
+`tools/ha_tablet_user.py`): exactly as above, names unchanged. Jeff made
+`HOMEASSISTANT_TABLET_PASSWORD` himself first; the token went straight into
+`HOMEASSISTANT_TABLET_TOKEN`, never printed, and the sign-in's own session
+was deleted after, so the user's only token is `house-tablet (kitchen)`.
+Checks: 1, 2 and 3 passed (the admin command answered `unauthorized`); 4
+passed, a water meter's hourly statistics for two days read back; 5 not
+run, rightly. Not yet on the tablet: the shell must first know the
+settings.
+
 **Put on the tablet** with the tablet on USB, Jeff's yes, by the command in
 "How configuration reaches the app" (below), the token read from sexton's
 fd 3 into adb's standard input, so it is never in a file or on a command
