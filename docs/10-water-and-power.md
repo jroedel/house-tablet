@@ -63,8 +63,9 @@ compare a building with itself across years.
 1. **Run hours per degree-day**, per system, from now. Home Assistant
    already records when each system heats or cools (since 30 Nov 2026),
    and the outdoor temperature from the forecast service, hourly.
-2. **kWh per degree-day** once the utility's data is in, and (if the
-   heating is gas) therms from the gas bill.
+2. **Therms per heating degree-day**, since the house is heated by gas
+   (Jeff, 6 Dec 2026), and **kWh per cooling degree-day** once the
+   electric utility's data is in.
 
 **What is ours, after a year**: the house's own expected use. With a full
 year of daily run time against outdoor temperature, each system gets its
@@ -95,7 +96,7 @@ against others; neither says whether this winter was run better than last.
 | Set points and holds per zone | Yes, since 30 Nov 2026 |
 | Outdoor temperature, hourly | Yes, from the forecast service; the outdoor thermometer, which measures the real thing, has been silent since 4 Dec 2026 |
 | Electricity, daily | No: needs the utility sign-in |
-| Gas, if the heating is gas | No: which fuel heats the house is not yet known |
+| Gas, for the heating (Jeff, 6 Dec 2026) | No: where it can come from is open question 6 |
 | Each system's capacity and stages | No: read off the outdoor units and furnaces, to turn run hours into energy |
 
 So the earliest a rating can be defined is **December 2027**, from the
@@ -104,9 +105,11 @@ and degree-days this month.
 
 ## Open questions
 
-1. **What heats the house**: gas furnaces, heat pumps, or electric strips,
-   per system? It decides whether the rating is in kWh or also in therms.
-2. **The utility sign-in** for daily electricity (Jeff's to give).
+1. ~~**What heats the house**: gas furnaces, heat pumps, or electric
+   strips, per system?~~ Gas (Jeff, 6 Dec 2026). The heating's rating is in
+   therms, the cooling's in kWh.
+2. **The utility sign-in** for daily electricity (Jeff's to give). Jeff is
+   getting access (6 Dec 2026).
 3. **Water and power rates** for the dollar figures: from the bills, or the
    utilities' published rates? **Proposed:** the published rate schedules,
    kept as configuration (doc 11), not code, and checked once against a
@@ -121,3 +124,12 @@ and degree-days this month.
    whoever wants it. Read from across a kitchen, the words carry; a
    difference within a few percent is "as usual", so the rating doesn't
    flicker on noise. Decided with the rating itself, after a year of data.
+6. **Where the gas use comes from**, now that the heating is gas: the gas
+   utility's own data, if it has a Home Assistant integration or a portal
+   like the water meter's, or the monthly bill. **Proposed:** the bill to
+   start, a month's therms against that billing period's heating
+   degree-days, which is enough for the rating's yearly line; the utility's
+   data if it turns out to have one, and then gas on the screen beside
+   water and power, as Jeff decides. The run hours per degree-day (above)
+   need no gas data at all, so the tablet has something to show from the
+   first winter either way.

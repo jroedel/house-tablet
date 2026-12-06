@@ -74,8 +74,10 @@ status, the weather, and the rest of the ideas.
 
 ## Open questions
 
-1. Where in the kitchen, and at what height? (Jeff's to answer; it decides
-   the mount and the power, doc 03, but nothing in the skeleton.)
+1. Where in the kitchen, and at what height? Where: on the north wall,
+   left of the balcony door, beside the small appliances (Jeff, 6 Dec
+   2026; doc 03). The height is still open; it decides the mount and the
+   power, doc 03.
 2. Is the first version all three parts? **Agreed** (5 Dec 2026): yes, built
    in the order above; the maintenance board alone proves the whole path
    (reading Home Assistant, writing to it, the look, updates reaching the
