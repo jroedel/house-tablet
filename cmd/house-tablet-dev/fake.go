@@ -16,7 +16,7 @@ const fakeToken = "example-token"
 const fakeHouse = `{
   "weather": "weather.example_home",
   "water": {"meter": "sensor.example_water_meter", "irrigation": "sensor.example_irrigation", "dollars_per_gallon": 0.0108},
-  "heating": ["sensor.example_heating_hours"],
+  "heating": ["sensor.example_heating"],
   "outdoor": "sensor.example_outdoor_temperature"
 }`
 
@@ -57,12 +57,12 @@ func exampleHouse(fake *hasstest.Server, loc *time.Location) {
 			}
 		}
 		if temp < 50 && t.Hour() >= 5 && t.Hour() < 8 {
-			heat = append(heat, row(t, 0.6))
+			heat = append(heat, map[string]any{"start": float64(t.UnixMilli()), "end": float64(t.Add(time.Hour).UnixMilli()), "mean": 0.6})
 		}
 	}
 	fake.SetStatistics("sensor.example_water_meter", water)
 	fake.SetStatistics("sensor.example_irrigation", irrigation)
-	fake.SetStatistics("sensor.example_heating_hours", heat)
+	fake.SetStatistics("sensor.example_heating", heat)
 	fake.SetStatistics("sensor.example_outdoor_temperature", outdoor)
 
 	exampleTasks(fake, today)

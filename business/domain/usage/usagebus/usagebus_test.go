@@ -18,6 +18,7 @@ import (
 type stats struct {
 	mu      sync.Mutex
 	rows    map[string]map[time.Time]float64 // id -> hour start -> change or mean
+	means   map[string]bool                  // ids that are measurements, answering only "mean"
 	queries int
 	fail    bool
 }
@@ -51,6 +52,9 @@ func (s *stats) Command(_ context.Context, cmd map[string]any) (json.RawMessage,
 
 	out := map[string][]map[string]any{}
 	for _, id := range cmd["statistic_ids"].([]string) {
+		if (kind == "mean") != s.means[id] {
+			continue
+		}
 		for h, v := range s.rows[id] {
 			if !h.Before(start) && h.Before(end) {
 				out[id] = append(out[id], map[string]any{"start": h.UnixMilli(), kind: v})
@@ -98,8 +102,10 @@ func TestTheMonthAgainstItself(t *testing.T) {
 		s.set("sensor.example_irrigation", time.Date(2026, 12, d, 5, 0, 0, 0, chicago), 1, func(time.Time) float64 { return 12 })
 	}
 
-	// Two heating systems, an hour each a day; outdoor 45 °F on the 1st and
-	// 2nd, 70 °F on the 3rd and 4th.
+	// Two heating systems, 0/1 sensors: one on for a whole hour each day,
+	// the other for half an hour (an hourly mean of 0.5); outdoor 45 °F on
+	// the 1st and 2nd, 70 °F on the 3rd and 4th.
+	s.means = map[string]bool{"sensor.example_heating_a": true, "sensor.example_heating_b": true, "sensor.example_outdoor_temperature": true}
 	for d := 1; d <= 5; d++ {
 		s.set("sensor.example_heating_a", time.Date(2026, 12, d, 6, 0, 0, 0, chicago), 1, func(time.Time) float64 { return 1 })
 		s.set("sensor.example_heating_b", time.Date(2026, 12, d, 7, 0, 0, 0, chicago), 1, func(time.Time) float64 { return 0.5 })

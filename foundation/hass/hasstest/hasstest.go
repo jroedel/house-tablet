@@ -160,8 +160,9 @@ func (s *Server) RemoveState(entity string) {
 }
 
 // SetStatistics sets what recorder/statistics_during_period answers for a
-// statistic id: rows of {"start": ms, "end": ms, "change": x, ...}, already
-// in the units the caller asks for.
+// statistic id: rows of {"start": ms, "end": ms, "change": x, "mean": y},
+// already in the units the caller asks for. Each row answers with only the
+// types a query asks for.
 func (s *Server) SetStatistics(id string, rows []map[string]any) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -368,14 +369,24 @@ func (s *Server) handle(c *conn, msg map[string]any) {
 		if ids, has := msg["statistic_ids"].([]any); has {
 			start := parseTime(msg["start_time"])
 			end := parseTime(msg["end_time"])
+			types, _ := msg["types"].([]any)
 			for _, v := range ids {
 				sid, _ := v.(string)
 				var rows []map[string]any
 				for _, row := range s.stats[sid] {
 					t := time.UnixMilli(int64(num(row["start"])))
-					if !t.Before(start) && (end.IsZero() || t.Before(end)) {
-						rows = append(rows, row)
+					if t.Before(start) || (!end.IsZero() && !t.Before(end)) {
+						continue
 					}
+					// Only the types asked for, as the recorder answers:
+					// a caller asking for the wrong one gets nothing.
+					out := map[string]any{"start": row["start"], "end": row["end"]}
+					for _, k := range types {
+						if name, _ := k.(string); row[name] != nil {
+							out[name] = row[name]
+						}
+					}
+					rows = append(rows, out)
 				}
 				if rows != nil {
 					out[sid] = rows

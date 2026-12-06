@@ -183,15 +183,20 @@ func (b *Bus) read(ctx context.Context, now time.Time) (Report, error) {
 	}
 
 	if len(b.cfg.Heating) > 0 {
-		cur, err := b.hours(ctx, b.cfg.Heating, thisStart, now, "change")
+		// Each system is a 0/1 sensor: its hourly means add up to the
+		// hours it ran (house.Config.Heating).
+		cur, err := b.hours(ctx, b.cfg.Heating, thisStart, now, "mean")
 		if err != nil {
 			return r, fmt.Errorf("heating this month: %w", err)
 		}
 
 		r.Heating.Configured = true
 		for _, id := range b.cfg.Heating {
-			total, _ := split(cur[id], nil)
-			r.Heating.Hours += total
+			for _, h := range cur[id] {
+				if h.Mean != nil {
+					r.Heating.Hours += *h.Mean
+				}
+			}
 		}
 
 		if id := b.cfg.Outdoor; id != "" && today.After(thisStart) {
@@ -213,7 +218,7 @@ type row struct {
 }
 
 // hours reads the statistics of ids between start and end, hour by hour,
-// in gallons, hours and °F, whatever the house's own units.
+// in gallons and °F, whatever the house's own units.
 func (b *Bus) hours(ctx context.Context, ids []string, start, end time.Time, kind string) (map[string][]row, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -225,7 +230,7 @@ func (b *Bus) hours(ctx context.Context, ids []string, start, end time.Time, kin
 		"statistic_ids": ids,
 		"period":        "hour",
 		"types":         []string{kind},
-		"units":         map[string]string{"volume": "gal", "duration": "h", "temperature": "°F"},
+		"units":         map[string]string{"volume": "gal", "temperature": "°F"},
 	})
 	if err != nil {
 		return nil, err

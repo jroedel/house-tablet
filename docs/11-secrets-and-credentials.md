@@ -105,15 +105,17 @@ is one JSON object naming what the screens read (invented ids here):
       "water": {"meter": "sensor.example_water_meter",
                 "irrigation": "sensor.example_irrigation",
                 "dollars_per_gallon": 0.0108},
-      "heating": ["sensor.example_heating_hours"],
+      "heating": ["sensor.example_heating"],
       "outdoor": "sensor.example_outdoor_temperature"
     }
 
-`water.meter`, `water.irrigation` and each of `heating` are **statistic
-ids**, counters that only rise (gallons; hours of run time), read as the
-month so far with Home Assistant's long-term statistics; Home Assistant
-converts their units. `outdoor` is a temperature's statistic id, whose
-hourly means give the month's heating degree-days. Anything not named isn't
+`water.meter` and `water.irrigation` are **statistic ids**, counters
+that only rise (gallons), read as the month so far with Home Assistant's
+long-term statistics; Home Assistant converts their units. Each of
+`heating` is a heating system's 0/1 sensor, kept as a measurement: its
+hourly means add up to the hours it ran (Jeff, 6 Dec 2026). `outdoor` is a
+temperature's statistic id, whose hourly means give the month's heating
+degree-days. Anything not named isn't
 shown. The real one is kept
 in `../shrine-network`, never here, and grows as the screens do.
 
