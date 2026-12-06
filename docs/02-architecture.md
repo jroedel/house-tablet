@@ -123,7 +123,12 @@ downloaded without a credential.
 2. How the shell and the core talk? **Proposed:** a few bound calls for the
    core's life (`Start(configDir, dataDir)` returning the port and the
    launch token, `Stop`, `Healthy`), and everything on the screen through
-   the local web app. The updater is all in the shell and never calls the
+   the local web app. **Built** (PR 1, 5 Dec 2026) in `mobile/`, with one
+   change: `Start` takes an `Options` (the two folders, the app's version,
+   and the tablet's time zone, which Go inside an Android app can't reliably
+   find for itself) and returns a `Session` (`port`, `origin`, `openURL`).
+   A second `Start` while the core runs hands back a fresh token for the
+   same core, for an activity Android recreated. The updater is all in the shell and never calls the
    core except to ask, after an update, whether it is healthy (doc 12).
    Anything the screens need from Android later (dimming at night, doc 03)
    is a new bound call, which is a shell change and said so in its PR.

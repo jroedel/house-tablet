@@ -1,0 +1,169 @@
+# The commands CLAUDE.md and the skills refer to. Copied from reconcile-checks'
+# Makefile (which took them from drop-in forms), less the desktop builds, plus
+# the Android side: the Go core bound into an .aar for the Kotlin shell.
+#
+# Anything added here gets a "## " comment on its target line, which is what
+# "make help" reads.
+
+GO                   := go
+TOOLS_DIR            := $(shell $(GO) env GOPATH)/bin
+GOPLS_VERSION        ?= 0.23.0
+STATICCHECK_VERSION  ?= 2026.1
+
+# The Android toolchain (docs/02-architecture.md, "The build"). Defaults are
+# where the development machine keeps them; CI sets its own. The NDK is pinned
+# to the release the build was proven with, because gomobile has broken on a
+# new NDK before and an unpinned one would be a build that changes by itself.
+NDK_VERSION          ?= 29.0.14206865
+ANDROID_API          ?= 33
+ANDROID_HOME         ?= $(HOME)/Android/Sdk
+ANDROID_NDK_HOME     ?= $(ANDROID_HOME)/ndk/$(NDK_VERSION)
+JAVA_HOME            ?= /usr/lib/jvm/java-21-openjdk-amd64
+export ANDROID_HOME ANDROID_NDK_HOME JAVA_HOME
+
+# The Java package the core's bound classes are generated under: the app's own
+# id (android/), so that nothing about the house is in it and it never needs
+# to change. Changing an Android app's id makes it a different app, which on
+# the wall means provisioning again (docs/04).
+JAVA_PKG             := io.github.jroedel.housetablet.core
+AAR                  := build/core.aar
+
+.PHONY: help
+help: ## List every target
+	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z0-9_-]+:.*?## / \
+		{ printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+# ---------------------------------------------------------------------------
+# Navigation. Both of these are gopls, which answers from the same type
+# information the compiler uses -- so it knows which "New" is a method on which
+# type, and it brings the doc comment with it. grep is still right for a
+# setting name, an entity id or a string in a template; this is for the
+# declaration of a Go identifier, which is the thing gopls is exact about.
+
+.PHONY: sym
+sym: ## Where is a Go symbol, and what is its declaration? (make sym NAME=Sessions.Mint)
+	@scripts/sym "$(NAME)"
+
+.PHONY: outline
+outline: ## Every symbol in one file, with line numbers (make outline FILE=path/to/x.go)
+	@if [ -z "$(FILE)" ]; then echo "usage: make outline FILE=path/to/file.go" >&2; exit 2; fi
+	@command -v gopls >/dev/null || { echo "gopls is not installed. Run: make dev-tools" >&2; exit 1; }
+	@# Rewritten into "file:line:col  name  kind", because gopls prints the
+	@# position last and without the file -- and a position that is not a
+	@# whole address is one somebody has to assemble by hand every time.
+	@gopls symbols "$(FILE)" | awk -v f="$(FILE)" ' \
+		{ \
+			where = $$NF; sub(/-.*/, "", where); \
+			$$NF = ""; sub(/ +$$/, "", $$0); \
+			printf "%-52s %s\n", f ":" where, $$0 \
+		} \
+	'
+
+.PHONY: dev-tools
+dev-tools: ## Install the Go tooling this Makefile navigates and checks with (gopls, staticcheck)
+	@# Pinned, so that two machines get the same answers.
+	@GOBIN=$(TOOLS_DIR) $(GO) install golang.org/x/tools/gopls@v$(GOPLS_VERSION)
+	@echo "installed $(TOOLS_DIR)/gopls ($$($(TOOLS_DIR)/gopls version | head -1))"
+	@GOBIN=$(TOOLS_DIR) $(GO) install honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION)
+	@echo "installed $(TOOLS_DIR)/staticcheck ($$($(TOOLS_DIR)/staticcheck -version))"
+	@command -v gopls >/dev/null || echo "NOTE: $(TOOLS_DIR) is not on your PATH"
+
+# ---------------------------------------------------------------------------
+# The loop after touching Go, which is ardanlabs/kronk's and is followed here:
+# format, vet, staticcheck, build, test -- every time, on the package that
+# changed, fixing the code rather than suppressing the diagnostic.
+#
+# One package rather than the whole module. The module is new and clean, so
+# the bound costs nothing today -- and the habit is in place before it is
+# needed, which is the only time it can be adopted cheaply.
+
+# The Go release go.mod names, exactly. CI installs it (setup-go reads
+# go.mod), so the checks that care run under it here too: a newer local
+# toolchain has its own standard-library advisories and its own export data,
+# and a check that is red in one place and green in the other, for a reason
+# neither reports, is the worst shape for a check to fail in.
+GO_MOD_RELEASE       := go$(shell awk '/^go /{print $$2}' go.mod)
+
+.PHONY: go-check
+go-check: ## Format, vet, staticcheck, build and test one package (make go-check PKG=./app/sdk/mid)
+	@if [ -z "$(PKG)" ]; then \
+		echo "usage: make go-check PKG=./app/sdk/mid" >&2; \
+		echo "       the package you changed, not ./... -- see the comment above this target" >&2; \
+		exit 2; \
+	fi
+	@gofmt -s -w $(PKG)
+	@$(GO) vet $(PKG)/...
+	@# Under go.mod's Go release: staticcheck reads the compiler's export data,
+	@# and a local toolchain newer than the one staticcheck was built for is
+	@# one it can't read.
+	@if command -v staticcheck >/dev/null; then \
+		GOTOOLCHAIN=$(GO_MOD_RELEASE) staticcheck $(PKG)/...; \
+	else \
+		echo "staticcheck is not installed; run: make dev-tools"; exit 1; \
+	fi
+	@$(GO) build ./...
+	@GO=$(GO) scripts/go-test -race $(PKG)/...
+
+.PHONY: vet
+vet: ## go vet the whole module, for this machine and for the tablet
+	$(GO) vet ./...
+	@# The core runs on Android; a file that only builds there is vetted there.
+	GOOS=android GOARCH=arm64 $(GO) vet ./...
+
+.PHONY: fmt
+fmt: ## Format all Go sources in place
+	$(GO) fmt ./...
+
+.PHONY: fmt-check
+fmt-check: ## Fail, naming the files, if anything is not gofmt-clean
+	@out=$$(gofmt -s -l .); \
+	if [ -n "$$out" ]; then echo "not gofmt-clean:"; echo "$$out"; exit 1; fi
+
+.PHONY: tidy-check
+tidy-check: ## Fail if go.mod or go.sum is not tidy
+	@cp go.mod go.mod.orig; cp go.sum go.sum.orig; \
+	$(GO) mod tidy; \
+	ok=1; cmp -s go.mod go.mod.orig && cmp -s go.sum go.sum.orig || ok=0; \
+	mv go.mod.orig go.mod; mv go.sum.orig go.sum; \
+	[ $$ok = 1 ] || { echo "go.mod or go.sum is not tidy; run: go mod tidy" >&2; exit 1; }
+
+.PHONY: lint
+lint: vet fmt-check ## vet (here and for Android) + gofmt check
+
+.PHONY: vuln-check
+vuln-check: ## Check dependencies against the Go vulnerability database, under go.mod's Go release (needs network)
+	GOTOOLCHAIN=$(GO_MOD_RELEASE) $(GO) tool govulncheck ./...
+
+.PHONY: test-unit
+test-unit: ## Run unit tests, with the race detector
+	@# The passing packages are counted rather than listed, by scripts/go-test.
+	@GO=$(GO) scripts/go-test -race ./...
+
+.PHONY: test-js
+test-js: ## The pages' scripts' unit tests, under Node's own test runner. No browser
+	node --test 'app/**/*_test.mjs'
+
+.PHONY: test
+test: test-unit lint test-js ## Full local check: unit tests + lint + the scripts' tests
+
+# ---------------------------------------------------------------------------
+# Running and building.
+
+.PHONY: run
+run: ## Run the Go core on this machine and print the address to open (make run; Ctrl-C to stop)
+	$(GO) run ./cmd/house-tablet-dev
+
+# gomobile and gobind are tool lines in go.mod, so the version that binds the
+# core is the one the repository names, here and in CI alike. gomobile looks
+# for gobind on PATH, so both are built into bin/ and bin/ goes first.
+bin/gomobile bin/gobind: go.mod go.sum
+	@mkdir -p bin
+	$(GO) build -o bin/ golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
+
+.PHONY: aar
+aar: bin/gomobile bin/gobind ## Bind the Go core (mobile/) into build/core.aar, for the tablet (arm64) and the emulator (x86_64)
+	@mkdir -p build
+	PATH="$(CURDIR)/bin:$$PATH" bin/gomobile bind \
+		-target=android/arm64,android/amd64 -androidapi $(ANDROID_API) \
+		-ldflags="-s -w" -javapkg $(JAVA_PKG) -o $(AAR) ./mobile
+	@ls -l $(AAR)
