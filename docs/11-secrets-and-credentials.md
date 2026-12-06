@@ -38,13 +38,40 @@ with a cable at every rotation. Once a year that may be fine; at once, after
 a loss, the tablet is gone anyway and only the token needs revoking in Home
 Assistant.
 
+### How configuration reaches the app (built, 5 Dec 2026; to agree)
+
+Built for the update address the emulator test needs (doc 13), and meant
+for everything after it: **pushed over adb**, the first option above.
+
+    adb shell am broadcast -a io.github.jroedel.housetablet.CONFIG \
+        -n 'io.github.jroedel.housetablet/.Config$Receiver' \
+        --es <setting> <value>
+
+The receiver (`android/.../Config.kt`) is guarded by Android's `DUMP`
+permission, which adb's shell holds and no app installed on the tablet can
+be granted: so **nothing on the tablet itself can change its configuration**,
+only a computer whose adb key the tablet has authorized (doc 04). It knows
+its settings by name and ignores any other; `--es clear <setting>` removes
+one. Values are never logged.
+
+This answers "what does the tablet hold to get the rest" with: nothing.
+The cost is the one above, a visit with a cable to change anything. Pulling
+from somewhere stays open for credentials that rotate often, if any do.
+
 ## Keeping them on the tablet
 
 In the app's private storage, encrypted with a key in the Android Keystore,
-never in logs or on a screen.
+never in logs or on a screen. **Built** (`Config.kt`): one JSON object in
+`files/config/config.bin`, AES-256-GCM under a Keystore key that never
+leaves the Keystore; written beside and renamed over, so a power cut leaves
+the old configuration whole; excluded from backups and device transfer. A
+file the key can't open is treated as no configuration, logged, rather than
+a crash.
 
 ## Open questions
 
 1. Where from (above)? And is the configuration pulled from the same place?
+   **Proposed, and built:** pushed over adb, configuration and credentials
+   alike (above).
 2. Who rotates, how often, and what the tablet shows while a credential is
    wrong.

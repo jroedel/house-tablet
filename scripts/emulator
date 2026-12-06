@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# scripts/emulator start | stop
+#
+# start: a fresh Android 13 emulator (the tablet's Android, docs/03), wiped so
+# it has no Device Owner and no account, headless; prints its adb serial once
+# it has booted. Makes the virtual device first if this machine has none.
+# stop: shuts it down again.
+#
+# For make update-e2e on a development machine. CI starts its own emulator
+# and passes E2E_SERIAL instead (.github/workflows/ci.yml).
+set -euo pipefail
+
+: "${ANDROID_HOME:?ANDROID_HOME is not set (make sets it)}"
+AVD=${AVD:-ht-api33}
+IMAGE="system-images;android-33;google_apis;x86_64"
+ADB="$ANDROID_HOME/platform-tools/adb"
+STATE=build/e2e/emulator.serial
+
+case "${1:-}" in
+start)
+	mkdir -p build/e2e
+	if ! "$ANDROID_HOME/emulator/emulator" -list-avds | grep -qx "$AVD"; then
+		echo "making the virtual device $AVD" >&2
+		# The licences are answered by yes(1) through a process substitution,
+		# not a pipe: sdkmanager stops reading once it is satisfied, yes then
+		# dies of a broken pipe, and under pipefail that failed the whole
+		# script with the image installed (CI's first run, on #5).
+		"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$IMAGE" >/dev/null < <(yes)
+		echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD" -k "$IMAGE" -d pixel_tablet --force >/dev/null
+	fi
+
+	before=$("$ADB" devices | awk '/^emulator-/{print $1}')
+	setsid "$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-window -no-audio -no-snapshot \
+		-no-boot-anim -gpu swiftshader_indirect -wipe-data >build/e2e/emulator.log 2>&1 &
+
+	serial=""
+	for _ in $(seq 1 60); do
+		serial=$("$ADB" devices | awk '/^emulator-/{print $1}' | grep -vxF "$before" | head -1 || true)
+		[ -n "$serial" ] && break
+		sleep 2
+	done
+	[ -n "$serial" ] || { echo "the emulator did not appear; see build/e2e/emulator.log" >&2; exit 1; }
+
+	"$ADB" -s "$serial" wait-for-device
+	echo "$serial" >"$STATE"
+	booted=""
+	for _ in $(seq 1 150); do
+		booted=$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+		[ "$booted" = 1 ] && break
+		sleep 2
+	done
+	[ "$booted" = 1 ] || { echo "$serial did not finish booting in 5 minutes" >&2; "$0" stop; exit 1; }
+	echo "$serial"
+	;;
+stop)
+	if [ -f "$STATE" ]; then
+		"$ADB" -s "$(cat "$STATE")" emu kill >/dev/null 2>&1 || true
+		: >"$STATE"
+	fi
+	;;
+*)
+	echo "usage: scripts/emulator start|stop" >&2
+	exit 2
+	;;
+esac

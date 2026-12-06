@@ -7,6 +7,9 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -60,6 +63,12 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_FAIL, false)) fallback("told to fail, for testing")
+    }
+
+    // Any touch: the updater waits for a quiet minute before installing.
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        Updater.touched()
     }
 
     override fun onResume() {
@@ -116,6 +125,10 @@ class MainActivity : Activity() {
                 check(Mobile.healthy()) { "the core started but does not answer" }
                 session
             }
+
+            // The first start of a version the updater installed decides
+            // whether that update was good (docs/12, "Probation").
+            Updater.Bad.afterStart(this, BuildConfig.VERSION_NAME, started.isSuccess)
 
             runOnUiThread {
                 started.fold(
@@ -204,7 +217,13 @@ class MainActivity : Activity() {
 
         setContentView(
             TextView(this).apply {
-                text = getString(R.string.fallback)
+                // The version, small, so a Father can read it to Jeff
+                // (docs/12, open question 3).
+                text = SpannableStringBuilder(getString(R.string.fallback)).append(
+                    "\n\nVersion ${BuildConfig.VERSION_NAME}",
+                    RelativeSizeSpan(0.45f),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
                 textSize = 40f
                 setTextColor(Color.WHITE)
                 setBackgroundColor(SHRINE_BLUE)

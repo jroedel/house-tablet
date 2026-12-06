@@ -90,7 +90,7 @@ make run            # the Go core on this machine; prints the address to open at
 make aar            # gomobile bind: the core as build/core.aar, for arm64 and x86_64
 make apk            # then the Gradle build: debug APKs (arm64, x86_64) signed with the build's own debug key
 make android-lint   # Android lint on the shell; a warning fails it
-make update-e2e     # in an Android emulator: the previous APK updates itself to this one, as Device Owner (PR 3)
+make update-e2e     # in an Android emulator: refuses four wrong releases, then updates itself with no tap, as Device Owner
 ```
 
 ## 4. Formatting is part of verifying, not a step of its own

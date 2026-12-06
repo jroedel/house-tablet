@@ -20,7 +20,11 @@ shell").
   answers 304), backing off on 403 or 429: GitHub allows 60 requests an hour
   without a key, per address, shared by everything behind the router.
 - **What**: the latest release; a strict `vX.Y.Z` newer than this one, never
-  a draft or pre-release; its APK for this ABI.
+  a draft or pre-release; its APK for this ABI. The release's files are
+  named `house-tablet-vX.Y.Z-<abi>.apk` (`arm64-v8a` for the tablet,
+  `x86_64` for the emulator) and `SHA256SUMS`; the release workflow (doc 13)
+  names them so. **Built** in the shell (`android/.../Updater.kt`), with
+  every refusal logged with its reason.
 - **Checking it**: the downloaded APK's SHA-256 against the release's
   `SHA256SUMS`, and **its signing certificate against the app's own** before
   it is handed to Android (Android checks the certificate again, and refuses
