@@ -3,6 +3,7 @@ package io.github.jroedel.housetablet
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -55,7 +56,7 @@ class MainActivity : Activity() {
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {}
 
         window.decorView.setBackgroundColor(SHRINE_BLUE)
-        startCore()
+        if (intent.getBooleanExtra(EXTRA_RESTART_CORE, false)) restartCoreHere() else startCore()
     }
 
     // The kiosk can't be stopped from adb (Android brings the home app
@@ -63,6 +64,19 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_FAIL, false)) fallback("told to fail, for testing")
+
+        // The core's settings changed (Config.Receiver): stop it, which waits
+        // for requests in flight, and start it again with them. The page
+        // reloads with the new core's token.
+        if (intent.getBooleanExtra(EXTRA_RESTART_CORE, false)) restartCoreHere()
+    }
+
+    /** Stops the core (off the main thread: it waits for requests), then starts it. */
+    private fun restartCoreHere() {
+        Thread {
+            Mobile.stop()
+            runOnUiThread { startCore() }
+        }.start()
     }
 
     // Any touch: the updater waits for a quiet minute before installing.
@@ -112,11 +126,19 @@ class MainActivity : Activity() {
             return
         }
 
+        val config = Config.read(this)
         val options = Options().apply {
             configDir = File(filesDir, "config").apply { mkdirs() }.path
             dataDir = File(filesDir, "core").apply { mkdirs() }.path
             version = BuildConfig.VERSION_NAME
             timeZone = TimeZone.getDefault().id
+
+            // Home Assistant and the house (docs/07, docs/11). Empty until
+            // provisioning puts them on; the core then says "Not connected
+            // yet", which is true.
+            hassURL = config.optString(Config.HA_URL)
+            hassToken = config.optString(Config.HA_TOKEN)
+            house = config.optString(Config.HOUSE)
         }
 
         Thread {
@@ -235,6 +257,21 @@ class MainActivity : Activity() {
     companion object {
         private const val TAG = "HouseShell"
         private const val EXTRA_FAIL = "fail"
+        private const val EXTRA_RESTART_CORE = "restart_core"
+
+        /**
+         * Restarts the core with the configuration as it now is. The
+         * activity is singleTask, so this reaches the running one (its
+         * onNewIntent); if none is running, the new one starts the core
+         * itself. A Device Owner may start an activity from the background.
+         */
+        fun restartCore(context: Context) {
+            context.startActivity(
+                Intent(context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(EXTRA_RESTART_CORE, true),
+            )
+        }
 
         /** The brand's Shrine blue (docs/06): no white flash before the page. */
         private val SHRINE_BLUE = Color.rgb(0x29, 0x38, 0x96)
