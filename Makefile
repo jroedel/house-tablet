@@ -14,10 +14,14 @@ STATICCHECK_VERSION  ?= 2026.1
 # where the development machine keeps them; CI sets its own. The NDK is pinned
 # to the release the build was proven with, because gomobile has broken on a
 # new NDK before and an unpinned one would be a build that changes by itself.
+#
+# ANDROID_NDK_HOME is set here, not defaulted: GitHub's runners export one of
+# their own, and CI's first run built with it instead of this pin, without a
+# word, until lint found its library aligned differently.
 NDK_VERSION          ?= 29.0.14206865
 ANDROID_API          ?= 33
 ANDROID_HOME         ?= $(HOME)/Android/Sdk
-ANDROID_NDK_HOME     ?= $(ANDROID_HOME)/ndk/$(NDK_VERSION)
+ANDROID_NDK_HOME     := $(ANDROID_HOME)/ndk/$(NDK_VERSION)
 JAVA_HOME            ?= /usr/lib/jvm/java-21-openjdk-amd64
 export ANDROID_HOME ANDROID_NDK_HOME JAVA_HOME
 
@@ -153,6 +157,12 @@ test: test-unit lint test-js ## Full local check: unit tests + lint + the script
 run: ## Run the Go core on this machine and print the address to open (make run; Ctrl-C to stop)
 	$(GO) run ./cmd/house-tablet-dev
 
+# The library is linked for 16 KB memory pages (-z max-page-size): Android 15
+# and later run on devices that use them, and a library aligned only for 4 KB
+# won't load there. The tablet's Android 13 uses 4 KB, which 16 KB alignment
+# also suits, so this costs nothing on the wall and keeps the build from
+# depending on whichever default an NDK release ships with.
+#
 # gomobile and gobind are tool lines in go.mod, so the version that binds the
 # core is the one the repository names, here and in CI alike. gomobile looks
 # for gobind on PATH, so both are built into bin/ and bin/ goes first.
@@ -165,5 +175,6 @@ aar: bin/gomobile bin/gobind ## Bind the Go core (mobile/) into build/core.aar, 
 	@mkdir -p build
 	PATH="$(CURDIR)/bin:$$PATH" bin/gomobile bind \
 		-target=android/arm64,android/amd64 -androidapi $(ANDROID_API) \
-		-ldflags="-s -w" -javapkg $(JAVA_PKG) -o $(AAR) ./mobile
+		-ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" \
+		-javapkg $(JAVA_PKG) -o $(AAR) ./mobile
 	@ls -l $(AAR)
