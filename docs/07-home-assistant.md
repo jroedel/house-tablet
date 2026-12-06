@@ -31,8 +31,11 @@ a non-admin user for it.
 
 1. Can a non-admin HA user be limited to certain entities and scripts?
    (HA's own permissions are coarse.) Can it read long-term statistics?
-   **Proposed answer, to verify** on the house's HA with the tablet's user
-   once it exists (read only, through the site's loop): **no, and yes.**
+   **Half verified** (6 Dec 2026, the site's checks when the tablet's user
+   was made, doc 11): the user is refused an administrator's command, and
+   **it can read long-term statistics**. That HA has no per-entity or
+   per-script limit for it is from HA's documentation, not tried, since
+   trying means calling something. **Proposed answer: no, and yes.**
    A non-admin user can't change HA's configuration (the admin-only
    commands refuse it), but HA has no per-entity or per-script limits for
    it: its token can read every entity and call any service. It can read
