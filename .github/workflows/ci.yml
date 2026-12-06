@@ -186,11 +186,36 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - &emulator
-        name: the emulator, and Android 13's image (the tablet's, docs/03)
+      # The emulator and Android 13's image come from a cache rather than
+      # from Google on every run: the download was 71 s of this job's four
+      # minutes (#11). Saved on main only, like the Go caches, so a pull
+      # request can't fill it with something main never ran. The key is
+      # fixed: the image is the tablet's Android, which doesn't change;
+      # change v1 to fetch both afresh.
+      - name: where the Android SDK is
+        run: echo "ANDROID_SDK=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: restore the emulator and its image, from main
+        id: image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &image-paths |
+            ${{ env.ANDROID_SDK }}/emulator
+            ${{ env.ANDROID_SDK }}/system-images/android-33/google_apis/x86_64
+          key: &image-key emulator-${{ runner.os }}-android-33-google_apis-x86_64-v1
+
+      - name: the emulator, and Android 13's image (the tablet's, docs/03)
+        if: steps.image.outputs.cache-hit != 'true'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
             "emulator" "system-images;android-33;google_apis;x86_64" > /dev/null < <(yes)
+
+      - name: save the emulator and its image, on main only
+        if: github.ref == 'refs/heads/main' && steps.image.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *image-paths
+          key: *image-key
 
       - name: the update test
         run: make update-e2e
