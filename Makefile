@@ -200,8 +200,9 @@ android-lint: aar ## Android's lint on the shell; a warning fails it
 # key" case: made with openssl, never keytool, and nothing to do with the
 # release key (CLAUDE.md, section 6).
 #
-# On a development machine it starts a wiped emulator and stops it after; CI
-# passes E2E_SERIAL for an emulator of its own.
+# It launches a wiped emulator first, builds while the emulator boots, and
+# stops it after, pass or fail. E2E_SERIAL names an emulator already running
+# instead, which is then left alone.
 
 BUILD_TOOLS          ?= $(ANDROID_HOME)/build-tools/36.0.0
 E2E_OLD              ?= v0.0.1
@@ -210,8 +211,21 @@ E2E_SERIAL           ?=
 E2E                  := build/e2e
 APK_X86              := android/app/build/outputs/apk/debug/app-x86_64-debug.apk
 
-.PHONY: update-e2e
-update-e2e: aar ## The updater's test in an Android emulator (needs KVM; about five minutes)
+.PHONY: update-e2e e2e-apks
+update-e2e: ## The updater's test in an Android emulator (needs KVM; about five minutes)
+	@mkdir -p $(E2E)
+	@if [ -n "$(E2E_SERIAL)" ]; then \
+		$(MAKE) --no-print-directory e2e-apks && $(MAKE) --no-print-directory e2e-run SERIAL=$(E2E_SERIAL); \
+	else \
+		scripts/emulator launch || exit 1; \
+		$(MAKE) --no-print-directory e2e-apks && \
+		serial=$$(scripts/emulator await) && \
+		$(MAKE) --no-print-directory e2e-run SERIAL=$$serial; \
+		status=$$?; scripts/emulator stop; exit $$status; \
+	fi
+
+# The three APKs the test installs: old, new, and new signed with another key.
+e2e-apks: aar
 	@mkdir -p $(E2E)
 	cd android && ./gradlew --quiet assembleDebug -PappVersion=$(E2E_OLD)
 	cp $(APK_X86) $(E2E)/old.apk
@@ -223,12 +237,12 @@ update-e2e: aar ## The updater's test in an Android emulator (needs KVM; about f
 		openssl pkcs8 -topk8 -nocrypt -in $(E2E)/throwaway.pem -outform DER -out $(E2E)/throwaway.pk8; }
 	$(BUILD_TOOLS)/apksigner sign --key $(E2E)/throwaway.pk8 --cert $(E2E)/throwaway.crt \
 		--out $(E2E)/wrong-key.apk $(E2E)/new.apk
-	@serial="$(E2E_SERIAL)"; started=""; \
-	if [ -z "$$serial" ]; then serial=$$(scripts/emulator start) || exit 1; started=1; fi; \
-	$(GO) run ./scripts/update-e2e -adb $(ANDROID_HOME)/platform-tools/adb -serial "$$serial" \
+
+.PHONY: e2e-run
+e2e-run:
+	$(GO) run ./scripts/update-e2e -adb $(ANDROID_HOME)/platform-tools/adb -serial "$(SERIAL)" \
 		-old $(E2E)/old.apk -old-tag $(E2E_OLD) -new $(E2E)/new.apk -new-tag $(E2E_NEW) \
-		-wrong-key $(E2E)/wrong-key.apk; status=$$?; \
-	if [ -n "$$started" ]; then scripts/emulator stop; fi; exit $$status
+		-wrong-key $(E2E)/wrong-key.apk
 
 # ---------------------------------------------------------------------------
 # The release (docs/13): the release job's, on a merge to main.

@@ -128,6 +128,20 @@ jobs:
             "emulator" "system-images;android-33;google_apis;x86_64" > /dev/null < <(yes)
           echo "BUILD_TOOLS=$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_ENV"
 
+      - name: the emulator may use KVM
+        if: steps.version.outputs.version != ''
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Launched now and awaited by the update gate, so it boots while the
+      # release builds rather than after (#9). It outlives this step: the
+      # runner ends a job's leftover processes only when the job ends.
+      - name: the emulator, booting while the release builds
+        if: steps.version.outputs.version != ''
+        run: scripts/emulator launch
+
       - name: build and sign
         if: steps.version.outputs.version != ''
         env:
@@ -171,13 +185,6 @@ jobs:
             fi
           done
 
-      - name: the emulator may use KVM
-        if: steps.version.outputs.version != ''
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
       # What the tablet will actually receive: the previous release, as
       # published, updating itself to this one, both signed with the real
       # key (docs/13, "The update test, in an emulator"). The first release
@@ -190,8 +197,8 @@ jobs:
           adb="$ANDROID_HOME/platform-tools/adb"
           candidate=dist/house-tablet-$version-x86_64.apk
 
-          serial=$(scripts/emulator start)
           trap 'scripts/emulator stop' EXIT
+          serial=$(scripts/emulator await)
 
           if [ -z "$previous" ]; then
             echo "::warning::This is the first release: there is no previous one to update from."

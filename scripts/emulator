@@ -1,65 +1,117 @@
 #!/usr/bin/env bash
-# scripts/emulator start | stop
+# scripts/emulator launch | await | start | stop
 #
-# start: a fresh Android 13 emulator (the tablet's Android, docs/03), wiped so
-# it has no Device Owner and no account, headless; prints its adb serial once
-# it has booted. Makes the virtual device first if this machine has none.
+# launch: starts a fresh Android 13 emulator (the tablet's Android, docs/03),
+# wiped so it has no Device Owner and no account, headless, and returns as
+# soon as adb can see it, without waiting for it to boot. Makes the virtual
+# device first if this machine has none.
+# await: waits for the launched emulator to finish booting; prints its serial.
+# start: launch, then await.
 # stop: shuts it down again.
 #
-# For make update-e2e on a development machine. CI starts its own emulator
-# and passes E2E_SERIAL instead (.github/workflows/ci.yml).
+# launch and await are apart so that make update-e2e can boot the emulator
+# while it builds the APKs: the two take about as long as each other, and one
+# after the other they were most of the test's time (#9).
 set -euo pipefail
 
 : "${ANDROID_HOME:?ANDROID_HOME is not set (make sets it)}"
 AVD=${AVD:-ht-api33}
 IMAGE="system-images;android-33;google_apis;x86_64"
 ADB="$ANDROID_HOME/platform-tools/adb"
+EMULATOR="$ANDROID_HOME/emulator/emulator"
 STATE=build/e2e/emulator.serial
+PID=build/e2e/emulator.pid
+LOG=build/e2e/emulator.log
 
-case "${1:-}" in
-start)
-	mkdir -p build/e2e
-	if ! "$ANDROID_HOME/emulator/emulator" -list-avds | grep -qx "$AVD"; then
-		echo "making the virtual device $AVD" >&2
+# Where virtual devices live, said once for both tools. avdmanager and the
+# emulator each work it out for themselves from ANDROID_USER_HOME,
+# ANDROID_SDK_HOME and HOME, and on GitHub's runner they came to different
+# answers: avdmanager made the device and the emulator, looking in
+# ~/.android/avd, said there was no such device (#9). With ANDROID_AVD_HOME
+# set, both look in the same place.
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+
+# An emulator that has exited will never boot: say so now, with the end of
+# its log, rather than after the whole wait. In CI's first runs it had
+# exited in its first second and the script waited two minutes for it.
+alive() {
+	if [ -s "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; then return 0; fi
+	echo "the emulator has exited; the end of $LOG:" >&2
+	tail -5 "$LOG" >&2 || true
+	return 1
+}
+
+launch() {
+	mkdir -p build/e2e "$ANDROID_AVD_HOME"
+	if ! "$EMULATOR" -list-avds | grep -qx "$AVD"; then
+		echo "making the virtual device $AVD in $ANDROID_AVD_HOME" >&2
 		# The licences are answered by yes(1) through a process substitution,
 		# not a pipe: sdkmanager stops reading once it is satisfied, yes then
 		# dies of a broken pipe, and under pipefail that failed the whole
 		# script with the image installed (CI's first run, on #5).
-		"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$IMAGE" >/dev/null < <(yes)
-		echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD" -k "$IMAGE" -d pixel_tablet --force >/dev/null
+		"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$IMAGE" >/dev/null < <(yes 2>/dev/null)
+		# avdmanager's output goes to stderr, not away: when it went away, a
+		# device that wasn't made left nothing in CI's log to say why.
+		echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD" -k "$IMAGE" -d pixel_tablet --force >&2
+		"$EMULATOR" -list-avds | grep -qx "$AVD" || {
+			echo "avdmanager made no $AVD that the emulator can see in $ANDROID_AVD_HOME" >&2
+			exit 1
+		}
 	fi
 
 	before=$("$ADB" devices | awk '/^emulator-/{print $1}')
-	setsid "$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-window -no-audio -no-snapshot \
-		-no-boot-anim -gpu swiftshader_indirect -wipe-data >build/e2e/emulator.log 2>&1 &
+	setsid "$EMULATOR" -avd "$AVD" -no-window -no-audio -no-snapshot \
+		-no-boot-anim -gpu swiftshader_indirect -wipe-data >"$LOG" 2>&1 &
+	echo $! >"$PID"
+	: >"$STATE"
 
 	serial=""
 	for _ in $(seq 1 60); do
+		alive || exit 1
 		serial=$("$ADB" devices | awk '/^emulator-/{print $1}' | grep -vxF "$before" | head -1 || true)
 		[ -n "$serial" ] && break
 		sleep 2
 	done
-	[ -n "$serial" ] || { echo "the emulator did not appear; see build/e2e/emulator.log" >&2; exit 1; }
-
-	"$ADB" -s "$serial" wait-for-device
+	[ -n "$serial" ] || { echo "adb never saw the emulator; see $LOG" >&2; stop; exit 1; }
 	echo "$serial" >"$STATE"
+	echo "launched $serial; it boots while the APKs build" >&2
+}
+
+await() {
+	serial=$(cat "$STATE" 2>/dev/null || true)
+	[ -n "$serial" ] || { echo "no emulator was launched (scripts/emulator launch)" >&2; exit 1; }
 	booted=""
 	for _ in $(seq 1 150); do
+		alive || exit 1
 		booted=$("$ADB" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
 		[ "$booted" = 1 ] && break
 		sleep 2
 	done
-	[ "$booted" = 1 ] || { echo "$serial did not finish booting in 5 minutes" >&2; "$0" stop; exit 1; }
+	[ "$booted" = 1 ] || { echo "$serial did not finish booting in 5 minutes" >&2; exit 1; }
 	echo "$serial"
-	;;
-stop)
-	if [ -f "$STATE" ]; then
+}
+
+stop() {
+	if [ -s "$STATE" ]; then
 		"$ADB" -s "$(cat "$STATE")" emu kill >/dev/null 2>&1 || true
 		: >"$STATE"
 	fi
+	if [ -s "$PID" ]; then
+		kill "$(cat "$PID")" 2>/dev/null || true
+		: >"$PID"
+	fi
+}
+
+case "${1:-}" in
+launch) launch ;;
+await) await ;;
+start)
+	launch
+	await
 	;;
+stop) stop ;;
 *)
-	echo "usage: scripts/emulator start|stop" >&2
+	echo "usage: scripts/emulator launch|await|start|stop" >&2
 	exit 2
 	;;
 esac
