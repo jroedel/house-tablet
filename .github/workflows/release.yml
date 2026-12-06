@@ -121,9 +121,11 @@ jobs:
       - name: the Android SDK packages the build and the emulator need
         if: steps.version.outputs.version != ''
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+          # yes through a process substitution, not a pipe: see ci.yml's
+          # SDK step.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
             "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" \
-            "emulator" "system-images;android-33;google_apis;x86_64" > /dev/null
+            "emulator" "system-images;android-33;google_apis;x86_64" > /dev/null < <(yes)
           echo "BUILD_TOOLS=$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_ENV"
 
       - name: build and sign

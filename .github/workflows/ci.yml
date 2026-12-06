@@ -142,12 +142,15 @@ jobs:
             android/gradle/wrapper/gradle-wrapper.properties
 
       # The runner has an Android SDK; these are the parts this build pins
-      # (the Makefile's NDK_VERSION, the platform, the build tools).
+      # (the Makefile's NDK_VERSION, the platform, the build tools). The
+      # licences come from yes(1) through a process substitution rather than
+      # a pipe: once sdkmanager stops reading, yes dies of a broken pipe, and
+      # the step's pipefail would count that as the step failing.
       - &sdk
         name: the Android SDK packages the build needs
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-            "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" > /dev/null < <(yes)
 
       - name: the APKs (debug), for the tablet and the emulator
         run: make apk
@@ -186,8 +189,8 @@ jobs:
       - &emulator
         name: the emulator, and Android 13's image (the tablet's, docs/03)
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-            "emulator" "system-images;android-33;google_apis;x86_64" > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "emulator" "system-images;android-33;google_apis;x86_64" > /dev/null < <(yes)
 
       - name: the update test
         run: make update-e2e
