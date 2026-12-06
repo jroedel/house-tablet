@@ -26,6 +26,7 @@
   --ink: #231F20;
   --ink-2: #4F4A52;                   /* secondary text: 7.6:1 on the paper */
   --rule: #D5D5DB;
+  --bar-quiet: #B9BFE0;               /* a tint of the Shrine, for "before" */
   --well: #0F8A6E;
   --urgent: #C8102E;
 }
@@ -167,3 +168,41 @@ button { font: inherit; cursor: pointer; }
 .log .d { font: 500 21px/1.3 "Inter", sans-serif; }
 .log .t { font: 400 26px/1.25 "Ubuntu", sans-serif; }
 .log .r { font: 400 19px/1.3 "Inter", sans-serif; color: var(--ink-2); }
+
+/* Water and power (design/mockups/screens-calm.html, "water"). The month
+   so far against itself: three bars, one hue. This month is the Shrine
+   blue; the two before are its tint. Labels and values in ink, so the
+   colour only says "this one". */
+.wp { display: grid; grid-template-columns: 600px 1fr; }
+.wp > div + div { border-left: 1px solid var(--rule); padding-left: 36px; margin-left: 36px; }
+.wp h2 { margin-top: 14px; }
+.wp.stale .hero, .wp.stale .split, .wp.stale .cmp, .wp.stale .plot, .wp.stale .stat { opacity: .55; }
+.wp .hero { display: flex; align-items: baseline; gap: 12px; margin-top: 4px; }
+.wp .hero .n { font: 300 60px/1 "Ubuntu", sans-serif; letter-spacing: -1px; }
+.wp .hero .u { font: 400 23px/1.2 "Ubuntu", sans-serif; }
+.wp .split { display: flex; gap: 30px; margin-top: 8px; font: 400 19px/1.35 "Inter", sans-serif; color: var(--ink-2); }
+.wp .split b { font: 500 21px/1 "Ubuntu", sans-serif; color: var(--ink); margin-right: 6px; }
+.wp .cmp { margin-top: 16px; display: grid; grid-template-columns: 196px 1fr; row-gap: 8px; align-items: center; }
+.wp .cmp .l { font: 400 18px/1.25 "Inter", sans-serif; color: var(--ink-2); }
+.wp .cmp .l.this { color: var(--ink); font-weight: 600; }
+.wp .cmp .track { display: flex; align-items: center; gap: 10px; }
+.wp .cmp svg { display: block; fill: var(--bar-quiet); }
+.wp .cmp svg.this { fill: var(--blue); }
+.wp .cmp .v { font: 400 20px/1 "Ubuntu", sans-serif; }
+.wp .day { margin-top: 16px; }
+.wp .day h3 { font: 500 19px/1.2 "Ubuntu", sans-serif; display: flex; justify-content: space-between; }
+.wp .day h3 span { font: 400 17px/1.2 "Inter", sans-serif; color: var(--ink-2); }
+.wp .plot { display: block; margin-top: 8px; overflow: visible; }
+.wp .plot .in { fill: var(--blue); }
+.wp .plot .irr { fill: var(--bar-quiet); }
+.wp .plot .base { stroke: #B9B9C2; stroke-width: 1; }
+.wp .axis { display: block; margin-top: 4px; }
+.wp .axis text { font: 400 15px "Inter", sans-serif; fill: var(--ink-2); }
+.wp .key { display: flex; gap: 18px; font: 400 15px/1 "Inter", sans-serif; color: var(--ink-2); margin-top: 2px; }
+.wp .key i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; background: var(--blue); margin-right: 6px; vertical-align: -1px; }
+.wp .key i.irr { background: var(--bar-quiet); }
+.wp .stat { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; }
+.wp .stat .n { font: 300 50px/1 "Ubuntu", sans-serif; }
+.wp .stat .u { font: 400 21px/1.2 "Ubuntu", sans-serif; }
+.wp .say { font: 400 19px/1.45 "Inter", sans-serif; color: var(--ink-2); margin-top: 8px; }
+.wp hr { border: 0; border-top: 1px solid var(--rule); margin: 18px 0 4px; }

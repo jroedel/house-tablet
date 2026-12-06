@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -15,7 +16,8 @@ const fakeToken = "example-token"
 const fakeHouse = `{
   "weather": "weather.example_home",
   "water": {"meter": "sensor.example_water_meter", "irrigation": "sensor.example_irrigation", "dollars_per_gallon": 0.0108},
-  "heating": ["sensor.example_heating_hours"]
+  "heating": ["sensor.example_heating_hours"],
+  "outdoor": "sensor.example_outdoor_temperature"
 }`
 
 // exampleHouse fills a fake Home Assistant with an invented house, as the
@@ -31,21 +33,37 @@ func exampleHouse(fake *hasstest.Server, loc *time.Location) {
 		{"datetime": today.Add(36 * time.Hour).Format(time.RFC3339), "condition": "rainy", "temperature": 55.0, "templow": 44.0},
 	})
 
-	// Water: about 574 gallons a day this month; last month a little more.
-	var water, heat []map[string]any
-	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, loc)
-	for t := monthStart.AddDate(0, -1, 0); t.Before(now); t = t.Add(time.Hour) {
-		gallons := 20.0
-		if t.Before(monthStart) {
-			gallons = 21.2
+	// Water, a year and a month of it, hour by hour: a quiet night, a
+	// morning, an evening, a little less in winter; the irrigation at dawn
+	// three days a week, more in summer. Heating at dawn on cold days.
+	// Outdoor temperature with the seasons and the day.
+	indoor := []float64{1, 0, 0, 0, 0, 2, 14, 22, 16, 9, 6, 8, 11, 7, 5, 6, 9, 14, 19, 15, 10, 7, 4, 2}
+	var water, irrigation, heat, outdoor []map[string]any
+	upTo := now.Add(-2 * time.Hour).Truncate(time.Hour) // the meter is late
+	for t := time.Date(now.Year()-1, now.Month()-1, 1, 0, 0, 0, 0, loc); t.Before(now); t = t.Add(time.Hour) {
+		season := math.Cos(float64(t.YearDay()-200) / 365 * 2 * math.Pi) // 1 in July, -1 in January
+		temp := 58 + 22*season + 8*math.Sin(float64(t.Hour()-9)/24*2*math.Pi)
+		outdoor = append(outdoor, map[string]any{"start": float64(t.UnixMilli()), "mean": temp})
+
+		if t.Before(upTo) {
+			in := indoor[t.Hour()] * (1.15 - 0.05*float64(t.Day()%3))
+			var irr float64
+			if (t.Hour() == 5 || t.Hour() == 6) && t.Weekday()%2 == 0 {
+				irr = 35 + 25*season
+			}
+			water = append(water, row(t, in+irr))
+			if irr > 0 {
+				irrigation = append(irrigation, row(t, irr))
+			}
 		}
-		water = append(water, row(t, gallons))
-		if t.Hour() >= 5 && t.Hour() < 8 {
+		if temp < 50 && t.Hour() >= 5 && t.Hour() < 8 {
 			heat = append(heat, row(t, 0.6))
 		}
 	}
 	fake.SetStatistics("sensor.example_water_meter", water)
+	fake.SetStatistics("sensor.example_irrigation", irrigation)
 	fake.SetStatistics("sensor.example_heating_hours", heat)
+	fake.SetStatistics("sensor.example_outdoor_temperature", outdoor)
 
 	exampleTasks(fake, today)
 }

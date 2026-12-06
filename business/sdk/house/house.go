@@ -51,6 +51,10 @@ type Config struct {
 	// Heating is the statistic ids of the heating's run time, in hours,
 	// one per system, as counters that only rise (docs/10).
 	Heating []string `json:"heating"`
+
+	// Outdoor is the outdoor temperature's statistic id, a measurement
+	// whose hourly means give the month's heating degree-days (docs/10).
+	Outdoor string `json:"outdoor"`
 }
 
 // ParseConfig reads the "house" setting. Empty is an empty house, not an
@@ -302,6 +306,9 @@ func (h *House) Entity(id string) (Entity, bool) {
 	return e, ok
 }
 
+// Config is the house's description, as it was started with.
+func (h *House) Config() Config { return h.set.Config }
+
 // Entities is every entity's last known state, for a caller that looks for
 // a pattern (the maintenance board's tasks, the alerts).
 func (h *House) Entities() map[string]Entity {
@@ -514,7 +521,7 @@ func sameDay(a, b time.Time) bool {
 // to the same point. A failure keeps what was known before.
 func (h *House) readStats(ctx context.Context, conn *hass.Conn) {
 	now := h.set.Now().In(h.set.Location)
-	thisStart, lastStart, lastEnd := monthWindows(now)
+	thisStart, lastStart, lastEnd := MonthWindows(now)
 
 	read := func(ids []string) (Month, error) {
 		var m Month
@@ -558,10 +565,10 @@ func (h *House) readStats(ctx context.Context, conn *hass.Conn) {
 	h.changed()
 }
 
-// monthWindows is the start of this month, and last month from its start to
+// MonthWindows is the start of this month, and last month from its start to
 // the same day and time (clamped to its last day: 31 March compares with
 // 28 February's end).
-func monthWindows(now time.Time) (thisStart, lastStart, lastEnd time.Time) {
+func MonthWindows(now time.Time) (thisStart, lastStart, lastEnd time.Time) {
 	y, m, d := now.Date()
 	loc := now.Location()
 

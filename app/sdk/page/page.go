@@ -25,9 +25,11 @@ import (
 	"io/fs"
 	"log/slog"
 	"maps"
+	"math"
 	"net/http"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jroedel/house-tablet/app/sdk/mid"
@@ -249,4 +251,24 @@ func (r *Renderer) Static(w http.ResponseWriter, req *http.Request) {
 	h.Set("Content-Type", a.kind)
 
 	w.Write(a.body)
+}
+
+// Thousands is a whole number with its thousands marked, as a kitchen reads
+// it: 2,870.
+func Thousands(f float64) string {
+	n := int64(math.Round(f))
+	s := strconv.FormatInt(max(n, -n), 10)
+
+	var out []byte
+	for i, c := range []byte(s) {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			out = append(out, ',')
+		}
+		out = append(out, c)
+	}
+
+	if n < 0 {
+		return "-" + string(out)
+	}
+	return string(out)
 }

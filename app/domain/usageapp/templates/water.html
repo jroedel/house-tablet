@@ -1,0 +1,60 @@
+{{/* Water and power, as design/mockups/screens-calm.html ("water"): on
+   the brand's neutral (docs/06). Water down the left, the heating and power
+   down the right. The bars and the plot are SVG sized by attributes, since
+   the page's policy refuses inline styles. */}}
+{{define "body-class"}}paper{{end}}
+{{define "title"}}Water and power{{end}}
+{{define "content"}}
+{{template "icons"}}
+{{template "bar" .Data.Bar}}
+<main class="body">
+  {{with .Data.Warning}}<p class="banner off">{{.}}</p>{{end}}
+  {{if .Data.Empty}}<p class="empty">{{.Data.Empty}}</p>{{else}}
+  <div class="wp{{if .Data.Stale}} stale{{end}}">
+    <div>
+      {{with .Data.Water}}
+      <h2>{{.Title}}</h2>
+      <p class="hero"><span class="n">{{.Total}}</span><span class="u">{{.Unit}}</span></p>
+      {{if .Split}}<p class="split"><span><b>{{.Indoor}}</b>indoor</span><span><b>{{.Irrigation}}</b>irrigation</span></p>{{end}}
+      {{with .Bars}}
+      <div class="cmp">
+        {{range .}}
+        <p class="l{{if .This}} this{{end}}">{{.Label}}</p>
+        <div class="track"><svg class="b{{if .This}} this{{end}}" width="{{.Width}}" height="24" aria-hidden="true"><path d="{{.D}}"/></svg><span class="v">{{.Value}}</span></div>
+        {{end}}
+      </div>
+      {{end}}
+      <div class="day">
+        <h3>Yesterday, hour by hour {{with .LastRead}}<span>{{.}}</span>{{end}}</h3>
+        {{with .Day}}
+        <svg class="plot" width="{{.Width}}" height="{{.Height}}" viewBox="0 0 {{.Width}} {{.Height}}" role="img" aria-label="Yesterday's water, hour by hour">
+          {{range .Cols}}<g><title>{{.Title}}</title>{{with .Indoor}}<path class="in" d="{{.}}"/>{{end}}{{with .Irrigation}}<path class="irr" d="{{.}}"/>{{end}}</g>{{end}}
+          <path class="base" d="M0 {{.Height}}.5H{{.Width}}"/>
+        </svg>
+        <svg class="axis" width="{{.Width}}" height="20" aria-hidden="true">{{range .Axis}}<text x="{{.X}}" y="15">{{.Text}}</text>{{end}}</svg>
+        {{if .Split}}<p class="key"><span><i></i>Indoor</span><span><i class="irr"></i>Irrigation</span></p>{{end}}
+        {{else}}
+        <p class="say">{{.DayMissing}}</p>
+        {{end}}
+      </div>
+      {{else}}
+      <h2>Water</h2>
+      <p class="say">Not connected yet.</p>
+      {{end}}
+    </div>
+    <div class="right">
+      <h2>Heating this month</h2>
+      {{if .Data.Heating.Configured}}
+      <p class="stat"><span class="n">{{.Data.Heating.Hours}}</span><span class="u">hours</span></p>
+      <p class="say">{{.Data.Heating.Say}}</p>
+      {{else}}
+      <p class="say">Not connected yet.</p>
+      {{end}}
+      <hr>
+      <h2>Power</h2>
+      <p class="say">Not connected yet. Daily use and cost show here once the electric utility's account is linked.</p>
+    </div>
+  </div>
+  {{end}}
+</main>
+{{end}}

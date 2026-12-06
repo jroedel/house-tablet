@@ -1,0 +1,262 @@
+package usagebus_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"math"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jroedel/house-tablet/business/domain/usage/usagebus"
+	"github.com/jroedel/house-tablet/business/sdk/house"
+)
+
+// stats is a stub Home Assistant that answers statistics queries from
+// hourly rows, by the window asked for, as the recorder does.
+type stats struct {
+	mu      sync.Mutex
+	rows    map[string]map[time.Time]float64 // id -> hour start -> change or mean
+	queries int
+	fail    bool
+}
+
+func (s *stats) set(id string, start time.Time, hours int, v func(time.Time) float64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.rows == nil {
+		s.rows = map[string]map[time.Time]float64{}
+	}
+	if s.rows[id] == nil {
+		s.rows[id] = map[time.Time]float64{}
+	}
+	for t := range hours {
+		h := start.Add(time.Duration(t) * time.Hour)
+		s.rows[id][h] = v(h)
+	}
+}
+
+func (s *stats) Command(_ context.Context, cmd map[string]any) (json.RawMessage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.queries++
+	if s.fail {
+		return nil, errors.New("no answer")
+	}
+
+	start, _ := time.Parse(time.RFC3339, cmd["start_time"].(string))
+	end, _ := time.Parse(time.RFC3339, cmd["end_time"].(string))
+	kind := cmd["types"].([]string)[0]
+
+	out := map[string][]map[string]any{}
+	for _, id := range cmd["statistic_ids"].([]string) {
+		for h, v := range s.rows[id] {
+			if !h.Before(start) && h.Before(end) {
+				out[id] = append(out[id], map[string]any{"start": h.UnixMilli(), kind: v})
+			}
+		}
+	}
+	return json.Marshal(out)
+}
+
+var chicago = func() *time.Location {
+	loc, err := time.LoadLocation("America/Chicago")
+	if err != nil {
+		panic(err)
+	}
+	return loc
+}()
+
+func cfg() house.Config {
+	var c house.Config
+	c.Water.Meter = "sensor.example_water_meter"
+	c.Water.Irrigation = "sensor.example_irrigation"
+	c.Water.DollarsPerGallon = 0.01
+	c.Heating = []string{"sensor.example_heating_a", "sensor.example_heating_b"}
+	c.Outdoor = "sensor.example_outdoor_temperature"
+	return c
+}
+
+func near(a, b float64) bool { return math.Abs(a-b) < 1e-6 }
+
+func TestTheMonthAgainstItself(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 5, 10, 30, 0, 0, chicago)
+	s := &stats{}
+
+	// Ten gallons an hour, from a year and a month ago until 8 a.m. today:
+	// the meter is a couple of hours behind.
+	from := time.Date(2025, 11, 1, 0, 0, 0, 0, chicago)
+	upTo := time.Date(2026, 12, 5, 8, 0, 0, 0, chicago)
+	s.set("sensor.example_water_meter", from, int(upTo.Sub(from).Hours()), func(time.Time) float64 { return 10 })
+
+	// The irrigation: 30 gallons at 5 a.m. each day this month, reading a
+	// little more than the house meter took in that hour.
+	for d := 1; d <= 5; d++ {
+		s.set("sensor.example_irrigation", time.Date(2026, 12, d, 5, 0, 0, 0, chicago), 1, func(time.Time) float64 { return 12 })
+	}
+
+	// Two heating systems, an hour each a day; outdoor 45 °F on the 1st and
+	// 2nd, 70 °F on the 3rd and 4th.
+	for d := 1; d <= 5; d++ {
+		s.set("sensor.example_heating_a", time.Date(2026, 12, d, 6, 0, 0, 0, chicago), 1, func(time.Time) float64 { return 1 })
+		s.set("sensor.example_heating_b", time.Date(2026, 12, d, 7, 0, 0, 0, chicago), 1, func(time.Time) float64 { return 0.5 })
+	}
+	s.set("sensor.example_outdoor_temperature", time.Date(2026, 12, 1, 0, 0, 0, 0, chicago), 4*24+10, func(h time.Time) float64 {
+		if h.Day() <= 2 {
+			return 45
+		}
+		return 70
+	})
+
+	bus := usagebus.New(s, cfg(), func() time.Time { return now }, chicago)
+	r, err := bus.Report(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	w := r.Water
+	hoursThisMonth := 4*24 + 8.0
+	if !near(w.Total, 10*hoursThisMonth) {
+		t.Errorf("total %v, want %v", w.Total, 10*hoursThisMonth)
+	}
+	if !near(w.Indoor, 10*hoursThisMonth-5*10) || !near(w.Irrigation, 50) {
+		t.Errorf("indoor %v and irrigation %v: an hour where irrigation read more is no indoor use, not negative", w.Indoor, w.Irrigation)
+	}
+	if !w.HasDollars || !near(w.Dollars, w.Total*0.01) {
+		t.Errorf("dollars %v", w.Dollars)
+	}
+
+	// Last month and last year run to the 5th at 10:30, where this month's
+	// meter stops at 8:00: the comparison is of the same span of the
+	// calendar, and the meter being late shows as this month being lower.
+	// Each counts the hours that began before the 5th at 10:30, a year and
+	// a month ago; 1 November 2026 had 25 of them.
+	hoursTo := func(start, end time.Time) float64 { return math.Ceil(end.Sub(start).Hours()) }
+	if want := 10 * hoursTo(time.Date(2026, 11, 1, 0, 0, 0, 0, chicago), time.Date(2026, 11, 5, 10, 30, 0, 0, chicago)); !w.HasLastMonth || !near(w.LastMonth, want) {
+		t.Errorf("last month %v (has %v), want %v", w.LastMonth, w.HasLastMonth, want)
+	}
+	if want := 10 * hoursTo(time.Date(2025, 12, 1, 0, 0, 0, 0, chicago), time.Date(2025, 12, 5, 10, 30, 0, 0, chicago)); !w.HasLastYear || !near(w.LastYear, want) {
+		t.Errorf("last year %v (has %v), want %v", w.LastYear, w.HasLastYear, want)
+	}
+
+	if len(w.Yesterday) != 24 {
+		t.Fatalf("yesterday has %d hours", len(w.Yesterday))
+	}
+	if h := w.Yesterday[5]; !near(h.Indoor, 0) || !near(h.Irrigation, 10) {
+		t.Errorf("yesterday at 5 a.m.: %+v", h)
+	}
+	if h := w.Yesterday[9]; !near(h.Indoor, 10) || h.Irrigation != 0 {
+		t.Errorf("yesterday at 9 a.m.: %+v", h)
+	}
+	if !w.LastReading.Equal(upTo) {
+		t.Errorf("last reading %v, want %v", w.LastReading, upTo)
+	}
+
+	// Whole days only: the 1st to the 4th, 20 + 20 + 0 + 0.
+	h := r.Heating
+	if !near(h.Hours, 7.5) || !h.HasDegreeDays || !near(h.DegreeDays, 40) {
+		t.Errorf("heating %+v", h)
+	}
+}
+
+func TestNoRecordIsNotZero(t *testing.T) {
+	t.Parallel()
+
+	// A meter fitted on the 1st: nothing to compare with, and it says so
+	// rather than "100% more than last month".
+	s := &stats{}
+	now := time.Date(2026, 12, 5, 10, 30, 0, 0, chicago)
+	s.set("sensor.example_water_meter", time.Date(2026, 12, 1, 0, 0, 0, 0, chicago), 24, func(time.Time) float64 { return 10 })
+
+	var c house.Config
+	c.Water.Meter = "sensor.example_water_meter"
+	r, err := usagebus.New(s, c, func() time.Time { return now }, chicago).Report(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Water.HasLastMonth || r.Water.HasLastYear || r.Water.HasIrrigation || r.Water.HasDollars {
+		t.Errorf("%+v", r.Water)
+	}
+	if r.Water.Yesterday != nil {
+		t.Errorf("yesterday was never reported, but has %d hours", len(r.Water.Yesterday))
+	}
+	if r.Heating.Configured {
+		t.Error("heating not named, but configured")
+	}
+}
+
+func TestReadEveryTenMinutes(t *testing.T) {
+	t.Parallel()
+
+	s := &stats{}
+	now := time.Date(2026, 12, 5, 10, 30, 0, 0, chicago)
+	clock := func() time.Time { return now }
+	s.set("sensor.example_water_meter", time.Date(2026, 12, 1, 0, 0, 0, 0, chicago), 24, func(time.Time) float64 { return 10 })
+
+	var c house.Config
+	c.Water.Meter = "sensor.example_water_meter"
+	bus := usagebus.New(s, c, clock, chicago)
+
+	if _, err := bus.Report(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	first := s.queries
+
+	now = now.Add(usagebus.Fresh - time.Second)
+	if _, err := bus.Report(t.Context()); err != nil || s.queries != first {
+		t.Errorf("read again within ten minutes: %d queries, then %d (%v)", first, s.queries, err)
+	}
+
+	// Home Assistant gone: the last report, with the error.
+	now = now.Add(2 * time.Second)
+	s.mu.Lock()
+	s.fail = true
+	s.mu.Unlock()
+	r, err := bus.Report(t.Context())
+	if err == nil || !r.Water.Configured || !near(r.Water.Total, 240) {
+		t.Errorf("out of reach: %+v, %v", r.Water, err)
+	}
+
+	// Never read: nothing, and the error.
+	if _, err := usagebus.New(s, c, clock, chicago).Report(t.Context()); err == nil {
+		t.Error("no error from a house that never answered")
+	}
+}
+
+func TestADayWithAClockChange(t *testing.T) {
+	t.Parallel()
+
+	// 1 November 2026 has 25 hours in Chicago.
+	s := &stats{}
+	start := time.Date(2026, 11, 1, 0, 0, 0, 0, chicago)
+	s.set("sensor.example_water_meter", start, 25, func(time.Time) float64 { return 1 })
+
+	var c house.Config
+	c.Water.Meter = "sensor.example_water_meter"
+	now := time.Date(2026, 11, 2, 9, 0, 0, 0, chicago)
+	r, err := usagebus.New(s, c, func() time.Time { return now }, chicago).Report(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Water.Yesterday) != 25 {
+		t.Errorf("%d hours, want 25", len(r.Water.Yesterday))
+	}
+}
+
+func TestYearWindow(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct{ now, start, end time.Time }{
+		{time.Date(2026, 12, 5, 10, 30, 0, 0, time.UTC), time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2025, 12, 5, 10, 30, 0, 0, time.UTC)},
+		{time.Date(2028, 2, 29, 9, 0, 0, 0, time.UTC), time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)},
+	}
+	for _, c := range cases {
+		start, end := usagebus.YearWindow(c.now)
+		if !start.Equal(c.start) || !end.Equal(c.end) {
+			t.Errorf("%v: %v to %v, want %v to %v", c.now, start, end, c.start, c.end)
+		}
+	}
+}
