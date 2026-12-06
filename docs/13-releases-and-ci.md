@@ -1,6 +1,8 @@
 # 13 — Releases and CI
 
-Status: drafting. Follows Scanner's doc 09 and reconcile-checks' doc 10, "Push
+Status: agreed (Jeff, 5 Dec 2026).
+
+Follows Scanner's doc 09 and reconcile-checks' doc 10, "Push
 to deploy", "How the release is built", "Checks on every pull request" and
 "The release signing key", brought over as they are unless written otherwise
 here.
@@ -126,6 +128,30 @@ the emulator's boot.
   `house-tablet-vX.Y.Z-x86_64.apk`, `SHA256SUMS`. No v4 `.idsig`
   signatures: the tablet installs whole files.
 
+**Running** (5 Dec 2026): v0.1.0 released from #8, the first release (it
+started healthy as Device Owner in the emulator); v0.1.1 from #12, the first
+with the whole gate: the published v0.1.0 refused the four bad releases and
+updated itself to v0.1.1 with no tap, both signed with the real key. Each
+release run took 5 to 6 minutes from the merge.
+
+What CI's first runs taught, each now fixed and commented where it is:
+
+- **The runner's own NDK.** GitHub's runners export `ANDROID_NDK_HOME`,
+  and the Makefile only defaulted it, so CI built the core with an NDK
+  other than the pinned one, and Android's lint found the library not
+  16 KB aligned. The Makefile now always uses the pinned NDK, and links for
+  16 KB pages explicitly (#1).
+- **`yes | sdkmanager` fails under pipefail**, once sdkmanager stops
+  reading. The licences now come through a process substitution.
+- **avdmanager and the emulator disagreed about where virtual devices
+  live** on the runner; `scripts/emulator` now sets `ANDROID_AVD_HOME` for
+  both (#9).
+- **The time was mostly waiting.** The emulator now boots while the APKs
+  build (`scripts/emulator launch`, then `await`), an emulator that exits is
+  reported at once, and the emulator and its image come from a cache saved
+  on main (#11). The update test job on #10, with the overlap: 3 m 51 s, of
+  which 71 s was downloading the image the cache now holds.
+
 ## The release signing key
 
 Made once, by a person, before the first release, as reconcile-checks'
@@ -155,11 +181,15 @@ The public GitHub repository, `main` protected, the signing key.
 ## Open questions
 
 1. The emulator gate on every release, or on PRs only (faster deploys)?
-   **Proposed:** both. On the PR it runs on APKs signed with a throwaway
-   key, and catches a broken updater before the review. On the release it
-   is the only test of **what the tablet will actually receive**: the
-   previous release and this one, both signed with the real key, which a
+   **Agreed** (5 Dec 2026): both. On the PR it runs on APKs signed with a
+   throwaway key, and catches a broken updater before the review. On the
+   release it is the only test of **what the tablet will actually receive**:
+   the previous release and this one, both signed with the real key, which a
    PR's checks never hold. A broken updater can't be fixed by a release, so
-   it is worth the few minutes. If the deploy time is too long, the PR
-   run's checks are where to cut, not this.
-2. Measure the real time once the pipeline runs.
+   it is worth the few minutes. If the deploy time is too long, the PR run's
+   checks are where to cut, not this.
+2. Measure the real time once the pipeline runs. The first: #12 merged at
+   23:11:23 Central on 5 Dec 2026 (05:11 UTC), v0.1.1 published at about
+   23:16:45, five and a third minutes later; the tablet's check every five
+   minutes puts it on the wall within about eleven. On the tablet: to be
+   read from it.

@@ -1,6 +1,6 @@
 # 04 — Provisioning and kiosk
 
-Status: drafting.
+Status: agreed (Jeff, 5 Dec 2026).
 
 From a tablet out of the box to a locked kiosk, done by Claude over adb, and
 how to get back in when it's stuck.
@@ -147,6 +147,30 @@ one restart, to purge Meet's orphaned account. No accounts are left.
    not show. To check on the tablet: whether the "Allow USB debugging?"
    prompt appears at all under lock task, for a computer not yet
    authorized.
+
+### Provisioned (5 Dec 2026)
+
+The proof's tablet, with the proof's app gone: no accounts, no screen lock.
+
+| Step | What happened |
+|---|---|
+| 3. Install | v0.1.0's arm64 APK from the GitHub release, its hash checked against `SHA256SUMS` and its signer against `release-cert.sha256` first |
+| 4. Device Owner | set, "Affiliated" |
+| 6. The kiosk | applied on the first start: 28 of 28 listed apps hidden, the restrictions set |
+| 7. Checked | the only owner; v0.1.0 (versionCode 100); lock task `LOCKED`; the core started, `/healthz` 200; Home drawn with its fonts and logo |
+| 8. Updates itself | v0.1.1 released from the next merge (#12); on the tablet: to be read from it |
+| 9. adb authorization | the timeout is Jeff's to turn off over adb (`settings put global adb_allowed_connection_time 0`), since the kiosk hides Developer options |
+
+What it taught:
+
+- **The screen doesn't wake by itself.** It was already asleep when the
+  app first started, and "stay on while powered" keeps a screen on, but
+  doesn't turn it on: a wake key over adb did. When the screen comes on in
+  the morning (doc 03, question 5) is the same question, and its answer
+  will have to turn the screen on, not only keep it on.
+- **The updater says nothing when there is nothing newer.** It logs a
+  release it installs or refuses, and a check that fails; a quiet log means
+  it is up to date.
 
 ## Getting back in
 
