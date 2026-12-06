@@ -3,6 +3,7 @@
    (data-ink, docs/06); water, heating and power down the side; the corner
    says only what it can vouch for. */}}
 {{define "content"}}
+{{template "icons"}}
 <svg width="0" height="0" class="defs" aria-hidden="true">
   <symbol id="i-ok" viewBox="0 0 40 40">
     <circle cx="20" cy="20" r="17.5" fill="none" stroke="currentColor" stroke-width="2.5"/>
@@ -31,7 +32,7 @@
 </svg>
 <img class="mark" src="{{asset "img/isotype.png"}}" alt="">
 <img class="logo" src="{{asset "img/logo-negative.png"}}" alt="Schoenstatt Fathers">
-{{with .Data.Corner}}<p class="corner{{if not .Plain}} pill{{end}}"><svg aria-hidden="true"><use href="#i-{{.Icon}}"/></svg>{{.Text}}</p>{{end}}
+{{with .Data.Corner}}{{if .Href}}<a class="corner{{if not .Plain}} pill{{end}}" href="{{.Href}}">{{else}}<p class="corner{{if not .Plain}} pill{{end}}">{{end}}<svg aria-hidden="true"><use href="#{{if eq .Icon "attn"}}g-attn-blue{{else}}i-{{.Icon}}{{end}}"/></svg>{{.Text}}{{if .Href}}</a>{{else}}</p>{{end}}{{end}}
 <div class="clock{{if .Data.Stale}} stale{{end}}">
   <p class="time" data-clock-time data-ink>{{.Data.Time}}</p>
   <p class="date" data-clock-date data-ink>{{.Data.Date}}</p>
@@ -49,4 +50,5 @@
   <p class="waiting">They show here once the tablet is connected to the house.</p>
 {{end}}
 </div>
+{{if .Data.Configured}}<nav class="ways"><a href="/maintenance">Maintenance</a></nav>{{end}}
 {{end}}

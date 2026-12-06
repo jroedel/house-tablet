@@ -53,6 +53,18 @@ type View struct {
 	Data any
 }
 
+// Bar is the top bar of every screen behind Home (templates/base.html,
+// "bar"): the way back, the screen's name, at most one other way, the time.
+type Bar struct {
+	Back, BackText string // "/", "Home"
+	Title          string
+	Aside          *Link
+	Time           string // "10:42", kept current by the page's script
+}
+
+// Link is a way to another screen.
+type Link struct{ Href, Text string }
+
 // Renderer holds the parsed pages and the embedded files.
 type Renderer struct {
 	log      *slog.Logger

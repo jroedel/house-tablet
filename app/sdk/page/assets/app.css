@@ -9,7 +9,10 @@
 
 @font-face { font-family: "Ubuntu"; font-weight: 300; src: url(fonts/Ubuntu-Light.ttf); }
 @font-face { font-family: "Ubuntu"; font-weight: 400; src: url(fonts/Ubuntu-Regular.ttf); }
+@font-face { font-family: "Ubuntu"; font-weight: 500; src: url(fonts/Ubuntu-Medium.ttf); }
 @font-face { font-family: "Inter"; font-weight: 400; src: url(fonts/Inter-Regular.otf); }
+@font-face { font-family: "Inter"; font-weight: 500; src: url(fonts/Inter-Medium.otf); }
+@font-face { font-family: "Inter"; font-weight: 600; src: url(fonts/Inter-SemiBold.otf); }
 
 :root {
   /* The brand, as painted in the Identity Manual (brand kit, tokens.json). */
@@ -17,6 +20,14 @@
   --white: #FFFFFF;
   --soft: rgba(255, 255, 255, .78);   /* secondary text on the blue: 6.4:1 */
   --hair: rgba(255, 255, 255, .20);
+
+  /* The screens behind Home, on the brand's neutral (docs/06). */
+  --paper: #F2F2F2;
+  --ink: #231F20;
+  --ink-2: #4F4A52;                   /* secondary text: 7.6:1 on the paper */
+  --rule: #D5D5DB;
+  --well: #0F8A6E;
+  --urgent: #C8102E;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -75,6 +86,13 @@ body { font-family: "Inter", sans-serif; -webkit-font-smoothing: antialiased;
 .side .c { font: 400 18px/1.35 "Inter", sans-serif; color: var(--soft); margin-top: 6px; }
 .side .age { font: 400 17px/1.3 "Inter", sans-serif; color: var(--soft); margin-top: 4px; }
 .side .muted .v { font-size: 26px; color: var(--soft); font-weight: 400; }
+/* The ways in, along the bottom: quiet outlines, big enough for a finger.
+   The first one's outline is the column's left edge (docs/06). */
+.ways { position: absolute; left: 48px; bottom: 40px; display: flex; gap: 14px; }
+.ways a { height: 56px; padding: 0 26px; border-radius: 28px; border: 1.5px solid rgba(255,255,255,.38);
+          font: 400 22px/53px "Ubuntu", sans-serif; }
+.corner svg[aria-hidden] { flex: none; }
+
 /* Out of reach: what was known, faded, with its age; never shown as now. */
 .side.stale .v, .clock.stale .weather { opacity: .62; }
 
@@ -82,3 +100,70 @@ body { font-family: "Inter", sans-serif; -webkit-font-smoothing: antialiased;
 
 .refused { display: grid; place-items: center; text-align: center; padding: 48px; }
 .refused p { font: 400 28px/1.4 "Ubuntu", sans-serif; max-width: 640px; }
+
+/* ---------- The screens behind Home (screens-calm.html) ---------- */
+
+body.paper { background: var(--paper); color: var(--ink); display: flex; flex-direction: column; }
+svg.g { width: 36px; height: 36px; flex: none; }
+
+.bar { height: 84px; flex: none; background: var(--blue); color: var(--white);
+       display: flex; align-items: center; gap: 22px; padding: 0 36px 0 20px; }
+.bar .back { height: 58px; padding: 0 26px 0 16px; border-radius: 29px; background: rgba(255,255,255,.14);
+             font: 500 25px/58px "Ubuntu", sans-serif; display: inline-flex; align-items: center; gap: 6px; }
+.bar .back::before { content: "‹"; font: 300 44px/1 "Ubuntu", sans-serif; margin-top: -6px; }
+.bar h1 { font: 400 34px/1 "Ubuntu", sans-serif; }
+.bar .aside { margin-left: auto; height: 58px; padding: 0 26px; border-radius: 29px; border: 1.5px solid rgba(255,255,255,.38);
+              font: 400 23px/55px "Ubuntu", sans-serif; }
+.bar .time { font: 300 34px/1 "Ubuntu", sans-serif; margin-left: 8px; }
+.bar .time.far { margin-left: auto; }
+
+/* The list scrolls when a house has more than a screenful. */
+.body { flex: 1; padding: 4px 48px 24px; overflow-y: auto; }
+.body h2 { font: 500 21px/1.2 "Ubuntu", sans-serif; color: var(--ink-2); margin: 18px 0 2px; display: flex; gap: 12px; align-items: baseline; }
+.body h2 .sum { font: 400 18px/1.2 "Inter", sans-serif; }
+.empty { font: 400 22px/1.45 "Inter", sans-serif; color: var(--ink-2); margin-top: 28px; max-width: 640px; }
+.banner { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 18px; border-radius: 12px;
+          font: 400 20px/1.35 "Inter", sans-serif; background: #E4E6F2; }
+.banner svg { width: 28px; height: 28px; color: var(--well); flex: none; }
+
+.row { display: grid; grid-template-columns: 36px 1fr auto; column-gap: 22px; align-items: center;
+       padding: 11px 0; border-bottom: 1px solid var(--rule); }
+.row .name { font: 400 28px/1.2 "Ubuntu", sans-serif; }
+.row .meta { font: 400 19px/1.4 "Inter", sans-serif; color: var(--ink-2); margin-top: 3px; }
+.row .meta strong { font-weight: 600; color: var(--ink); }
+.row svg.info, .row svg.ok { color: var(--ink-2); }
+.row.quiet .name { color: var(--ink-2); }
+.done { height: 56px; min-width: 128px; padding: 0 28px; border-radius: 28px; border: 2px solid var(--blue);
+        font: 500 24px/52px "Ubuntu", sans-serif; color: var(--blue); background: var(--white); text-align: center; }
+.row.quiet .done { border-color: var(--rule); color: var(--ink-2); background: transparent; }
+
+/* The sheet over a screen: Done today?, Done when? */
+.scrim { position: absolute; inset: 0; background: rgba(22, 27, 66, .58); display: grid; place-items: center; }
+.sheet { width: 640px; background: var(--white); border-radius: 18px; padding: 34px 40px 30px; color: var(--ink); }
+.sheet h2 { font: 500 36px/1.15 "Ubuntu", sans-serif; }
+.sheet .how { font: 400 21px/1.5 "Inter", sans-serif; margin-top: 12px; }
+.sheet .last, .sheet .note { font: 400 19px/1.4 "Inter", sans-serif; color: var(--ink-2); margin-top: 8px; }
+.sheet .note { margin-top: 16px; }
+.sheet .problem { font: 500 20px/1.4 "Inter", sans-serif; color: var(--urgent); margin-top: 14px; }
+.sheet .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 26px; }
+.sheet .actions.one { grid-template-columns: 1fr; margin-top: 18px; }
+.sheet .primary { grid-column: 1 / -1; height: 76px; border-radius: 38px; border: 0; background: var(--blue); color: var(--white);
+                  font: 500 30px/76px "Ubuntu", sans-serif; text-align: center; }
+.sheet .secondary { height: 60px; border-radius: 30px; border: 2px solid var(--blue); color: var(--blue);
+                    font: 500 24px/56px "Ubuntu", sans-serif; text-align: center; }
+.sheet .secondary.plain { border-color: var(--rule); color: var(--ink-2); }
+.sheet .days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 22px; }
+.sheet .days button, .sheet .days .day { width: 100%; height: 74px; border-radius: 14px; border: 2px solid var(--rule); background: var(--white);
+                       text-align: left; padding: 0 18px; font: 500 23px/1.15 "Ubuntu", sans-serif; color: var(--ink);
+                       display: flex; flex-direction: column; justify-content: center; }
+.sheet .days small { display: block; font: 400 17px/1.3 "Inter", sans-serif; color: var(--ink-2); margin-top: 2px; }
+.sheet .earlier { display: grid; gap: 14px; margin-top: 22px; }
+.sheet .earlier input { height: 64px; font: 400 26px "Inter", sans-serif; padding: 0 16px; border: 2px solid var(--rule); border-radius: 12px; }
+button { font: inherit; cursor: pointer; }
+
+/* What was done. */
+.log { display: grid; grid-template-columns: 200px 1fr auto; column-gap: 24px; align-items: baseline;
+       padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.log .d { font: 500 21px/1.3 "Inter", sans-serif; }
+.log .t { font: 400 26px/1.25 "Ubuntu", sans-serif; }
+.log .r { font: 400 19px/1.3 "Inter", sans-serif; color: var(--ink-2); }
