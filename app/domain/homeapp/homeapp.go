@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/jroedel/house-tablet/app/sdk/page"
+	"github.com/jroedel/house-tablet/business/domain/task/taskbus"
 	"github.com/jroedel/house-tablet/business/sdk/house"
 )
 
@@ -31,10 +32,17 @@ type House interface {
 	Snapshot() house.Snapshot
 }
 
+// Tasks is what Home reads of the maintenance board: the tasks overdue,
+// which are Attention (docs/09) and go in the corner.
+type Tasks interface {
+	Overdue() []taskbus.Task
+}
+
 // Config is what the app needs.
 type Config struct {
 	Render *page.Renderer
 	House  House
+	Tasks  Tasks
 
 	// Location is the tablet's time zone, as the shell reports it. Go on
 	// Android can't always find the local zone by itself (mobile/), and a
@@ -85,11 +93,13 @@ type View struct {
 	Side []Measure
 }
 
-// Corner is the top corner: an icon, by name, and its words.
+// Corner is the top corner: an icon, by name, and its words, and where a
+// tap on it goes, if anywhere.
 type Corner struct {
-	Icon  string // "ok", "info", "off"
+	Icon  string // "ok", "info", "off", "attn"
 	Text  string
-	Plain bool // drawn without its pill: nothing to see to
+	Plain bool   // drawn without its pill: nothing to see to
+	Href  string // "/maintenance"
 }
 
 // Weather is the line under the date.
@@ -118,7 +128,17 @@ func (a *App) Home(w http.ResponseWriter, r *http.Request) {
 		snap = a.cfg.House.Snapshot()
 	}
 
-	a.cfg.Render.Render(w, r, http.StatusOK, "home", view(now, snap, a.cfg.Location))
+	v := view(now, snap, a.cfg.Location)
+
+	// Something to see to this week (docs/09, Attention): only the corner
+	// changes, a small amber triangle and a count, a tap away from it.
+	if snap.Status == house.Connected && a.cfg.Tasks != nil {
+		if n := len(a.cfg.Tasks.Overdue()); n > 0 {
+			v.Corner = Corner{Icon: "attn", Text: fmt.Sprintf("%d to see to", n), Href: "/maintenance"}
+		}
+	}
+
+	a.cfg.Render.Render(w, r, http.StatusOK, "home", v)
 }
 
 // view is Home for the house as it is now.

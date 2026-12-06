@@ -1,17 +1,21 @@
 package muxer_test
 
 import (
+	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jroedel/house-tablet/app/sdk/mid"
 	"github.com/jroedel/house-tablet/app/sdk/muxer"
 	"github.com/jroedel/house-tablet/app/sdk/page"
+	"github.com/jroedel/house-tablet/business/sdk/house"
 )
 
 const host = "127.0.0.1:7461"
@@ -24,6 +28,13 @@ type fixture struct {
 
 // setup is the whole server, on a clock stopped at an invented moment.
 func setup(t *testing.T) *fixture {
+	t.Helper()
+	return setupWith(t, nil)
+}
+
+// setupWith is the whole server with a house in it; nil is a house never
+// configured.
+func setupWith(t *testing.T, home muxer.House) *fixture {
 	t.Helper()
 
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -40,6 +51,7 @@ func setup(t *testing.T) *fixture {
 		Port:     func() string { return "7461" },
 		Sessions: sessions,
 		Render:   render,
+		House:    home,
 		Location: time.UTC,
 		Now:      func() time.Time { return time.Date(2026, 12, 5, 10, 42, 0, 0, time.UTC) },
 	})
@@ -53,7 +65,15 @@ func setup(t *testing.T) *fixture {
 // do sends one request to the mounted handler, as the WebView would: to
 // 127.0.0.1 on the server's port, with the session cookie if asked.
 func (f *fixture) do(method, path string, session bool, edit func(*http.Request)) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(method, path, nil)
+	return f.post(method, path, "", session, edit)
+}
+
+// post is do with a form body.
+func (f *fixture) post(method, path, form string, session bool, edit func(*http.Request)) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, path, strings.NewReader(form))
+	if form != "" {
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
 	r.Host = host
 	if session {
 		r.AddCookie(f.sessions.Cookie())
@@ -191,5 +211,109 @@ func TestEveryPageRenders(t *testing.T) {
 
 	if w := f.do(http.MethodGet, "/", false, nil); !strings.Contains(w.Body.String(), "kitchen tablet") {
 		t.Errorf("the refused page: %q", w.Body.String())
+	}
+}
+
+// stubHouse is a connected house with one task overdue, which records the
+// commands it is sent.
+type stubHouse struct {
+	mu   sync.Mutex
+	cmds []map[string]any
+}
+
+func (*stubHouse) Snapshot() house.Snapshot { return house.Snapshot{Status: house.Connected} }
+
+func (*stubHouse) Changes() (<-chan struct{}, func()) { return make(chan struct{}), func() {} }
+
+func (*stubHouse) Entities() map[string]house.Entity {
+	return map[string]house.Entity{
+		"sensor.washer_clean":                   {State: "overdue", Attributes: map[string]any{"friendly_name": "Washer clean", "room": "Laundry", "next_due": "2026-12-03"}},
+		"input_datetime.washer_clean_last_done": {State: "2026-11-03"},
+	}
+}
+
+func (h *stubHouse) Command(_ context.Context, cmd map[string]any) (json.RawMessage, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.cmds = append(h.cmds, cmd)
+	if cmd["type"] == "todo/item/list" {
+		return json.RawMessage(`{"items":[{"summary":"Washer clean · 3 Nov 2026","due":"2026-11-03"}]}`), nil
+	}
+	return json.RawMessage(`{}`), nil
+}
+
+func (h *stubHouse) calls() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	n := 0
+	for _, c := range h.cmds {
+		if c["type"] == "call_service" {
+			n++
+		}
+	}
+	return n
+}
+
+func TestMaintenance(t *testing.T) {
+	t.Parallel()
+	h := &stubHouse{}
+	f := setupWith(t, h)
+
+	pages := []struct{ path, want string }{
+		{"/", "1 to see to"},
+		{"/maintenance", "Washer clean"},
+		{"/maintenance/washer_clean/done", "done today?"},
+		{"/maintenance/washer_clean/when", "Earlier"},
+		{"/maintenance/log", "Washer clean"},
+	}
+	for _, p := range pages {
+		w := f.do(http.MethodGet, p.path, true, nil)
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), p.want) {
+			t.Errorf("%s: status %d, want 200 with %q", p.path, w.Code, p.want)
+		}
+	}
+
+	// A task the site has since removed: back to the board, not an error.
+	if w := f.do(http.MethodGet, "/maintenance/no_such_task/done", true, nil); w.Code != http.StatusSeeOther {
+		t.Errorf("an unknown task: status %d, want 303 to the board", w.Code)
+	}
+
+	// Marking a job done is the one thing on the tablet that changes the
+	// house's record, so each wrong way of asking is refused before it
+	// reaches Home Assistant.
+	token := "form_token=" + f.sessions.FormToken()
+	refused := []struct {
+		name    string
+		form    string
+		session bool
+		edit    func(*http.Request)
+	}{
+		{"without the session", token + "&date=2026-12-05", false, nil},
+		{"without the form's token", "date=2026-12-05", true, nil},
+		{"with a stale token", "form_token=" + mid.New().FormToken() + "&date=2026-12-05", true, nil},
+		{"from another site", token + "&date=2026-12-05", true, func(r *http.Request) { r.Header.Set("Sec-Fetch-Site", "cross-site") }},
+		{"by another name for this server", token + "&date=2026-12-05", true, func(r *http.Request) { r.Host = "evil.example:7461" }},
+	}
+	for _, c := range refused {
+		t.Run(c.name, func(t *testing.T) {
+			if w := f.post(http.MethodPost, "/maintenance/washer_clean/done", c.form, c.session, c.edit); w.Code < 400 {
+				t.Errorf("status %d, want a refusal", w.Code)
+			}
+		})
+	}
+	if n := h.calls(); n != 0 {
+		t.Fatalf("%d calls reached Home Assistant from refused requests", n)
+	}
+
+	if w := f.post(http.MethodPost, "/maintenance/washer_clean/done", token+"&date=2026-12-06", true, nil); w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("tomorrow: status %d, want 422", w.Code)
+	}
+
+	w := f.post(http.MethodPost, "/maintenance/washer_clean/done", token+"&date=2026-12-05", true, func(r *http.Request) { r.Header.Set("Sec-Fetch-Site", "same-origin") })
+	if w.Code != http.StatusSeeOther || !strings.HasPrefix(w.Header().Get("Location"), "/maintenance") {
+		t.Fatalf("Done: status %d to %q, want 303 to Maintenance", w.Code, w.Header().Get("Location"))
+	}
+	if n := h.calls(); n != 1 {
+		t.Errorf("%d calls, want the one Done script", n)
 	}
 }

@@ -32,16 +32,20 @@
 package muxer
 
 import (
+	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/jroedel/house-tablet/app/domain/homeapp"
 	"github.com/jroedel/house-tablet/app/domain/launchapp"
+	"github.com/jroedel/house-tablet/app/domain/maintenanceapp"
 	"github.com/jroedel/house-tablet/app/sdk/health"
 	"github.com/jroedel/house-tablet/app/sdk/live"
 	"github.com/jroedel/house-tablet/app/sdk/mid"
 	"github.com/jroedel/house-tablet/app/sdk/page"
+	"github.com/jroedel/house-tablet/business/domain/task/taskbus"
 	"github.com/jroedel/house-tablet/business/sdk/house"
 	"github.com/jroedel/house-tablet/foundation/web"
 )
@@ -78,10 +82,13 @@ type Config struct {
 	House House
 }
 
-// House is what the screens and the events stream read.
+// House is what the screens and the events stream read, and the board
+// writes through.
 type House interface {
 	Snapshot() house.Snapshot
 	Changes() (<-chan struct{}, func())
+	Entities() map[string]house.Entity
+	Command(ctx context.Context, cmd map[string]any) (json.RawMessage, error)
 }
 
 // noHouse is a house never configured: nothing in it, nothing changes.
@@ -90,6 +97,12 @@ type noHouse struct{}
 func (noHouse) Snapshot() house.Snapshot { return house.Snapshot{Status: house.NotConfigured} }
 
 func (noHouse) Changes() (<-chan struct{}, func()) { return make(chan struct{}), func() {} }
+
+func (noHouse) Entities() map[string]house.Entity { return nil }
+
+func (noHouse) Command(context.Context, map[string]any) (json.RawMessage, error) {
+	return nil, house.ErrNotConnected
+}
 
 // New builds the handler.
 func New(cfg Config) (http.Handler, error) {
@@ -102,7 +115,9 @@ func New(cfg Config) (http.Handler, error) {
 		cfg.House = noHouse{}
 	}
 
-	home, err := homeapp.New(homeapp.Config{Render: cfg.Render, House: cfg.House, Location: cfg.Location, Now: cfg.Now})
+	tasks := taskbus.New(cfg.House, cfg.Now, cfg.Location)
+
+	home, err := homeapp.New(homeapp.Config{Render: cfg.Render, House: cfg.House, Tasks: tasks, Location: cfg.Location, Now: cfg.Now})
 	if err != nil {
 		return nil, err
 	}
@@ -110,8 +125,20 @@ func New(cfg Config) (http.Handler, error) {
 	// The routes behind the session. Every write among them is checked for
 	// where it came from.
 	app := http.NewServeMux()
+	maintenance, err := maintenanceapp.New(maintenanceapp.Config{
+		Log: cfg.Log, Render: cfg.Render, Tasks: tasks, House: cfg.House, Location: cfg.Location, Now: cfg.Now,
+	})
+	if err != nil {
+		return nil, err
+	}
+
 	app.HandleFunc("GET /{$}", home.Home)
 	app.HandleFunc("GET /events", live.Handler(cfg.House.Changes))
+	app.HandleFunc("GET /maintenance", maintenance.Board)
+	app.HandleFunc("GET /maintenance/log", maintenance.Log)
+	app.HandleFunc("GET /maintenance/{task}/done", maintenance.DoneSheet)
+	app.HandleFunc("GET /maintenance/{task}/when", maintenance.WhenSheet)
+	app.HandleFunc("POST /maintenance/{task}/done", maintenance.Done)
 
 	// The open routes.
 	root := http.NewServeMux()

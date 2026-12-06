@@ -38,6 +38,34 @@ exhaust hose and duct (Laundry); water heater flush (Utility).
   the same interval. One rule in one place: the app showing a date that
   disagreed with the status beside it is the failure this avoids.
 
+## What the tablet reads
+
+A task is any `sensor.<task>` that has an `input_datetime.<task>_last_done`
+beside it; nothing in the app lists them (`business/domain/task/taskbus`).
+From each it reads:
+
+| From | What | Today |
+|---|---|---|
+| `sensor.<task>` state | ok / due soon / overdue | built |
+| its `friendly_name` | the task's name on the board | built |
+| `input_datetime.<task>_last_done` | last done; 2000-01-01 is never | built |
+| `sensor.<task>` attribute `next_due` | `YYYY-MM-DD`, from the interval | **asked of the site** |
+| `sensor.<task>` attribute `room` | the room it is grouped under | **asked of the site** |
+| `sensor.<task>` attribute `how` | one plain sentence, shown on "Done today?" | **asked of the site**, optional per task |
+| `todo.maintenance_log` items | `"<name> · 3 Dec 2026"`, the date again as `due` | built |
+
+Done calls `script.<task>_done` with `{"date": "YYYY-MM-DD"}`, today or a
+day before, and nothing else: the tablet's Home Assistant user calls no
+other service (docs/07, docs/14).
+
+`room` is an attribute rather than read from `sensor.<room>_maintenance`
+because HA has no way to say which tasks a room sensor was built from; the
+tool knows, so it writes it on the task. Without the three attributes the
+board still works and says nothing it doesn't know: one list headed
+"Tasks", no next-due line, no how. They are asked of the site
+(`../shrine-network`, `tools/ha_maintenance.py`) with a test task and its
+Done script, so Done can be checked on the wall without marking a real job.
+
 ## Statuses and the alerts
 
 Each task is ok, due soon or overdue. They show as doc 09's severities:
@@ -47,4 +75,4 @@ idea of 2 Dec: green, yellow and red).
 
 ## Open questions
 
-The three above, each with a proposed answer.
+None open: the three above are agreed.

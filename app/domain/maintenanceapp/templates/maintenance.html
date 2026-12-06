@@ -1,0 +1,66 @@
+{{/* Maintenance, as design/mockups/screens-calm.html ("maintenance",
+   "done", "another-date"): on the brand's neutral (docs/06), by room, worst
+   first. A sheet, when there is one, is drawn over the board; its Cancel
+   is a link back, so nothing on it records anything but its buttons. */}}
+{{define "body-class"}}paper{{end}}
+{{define "title"}}Maintenance{{end}}
+{{define "content"}}
+{{template "icons"}}
+{{template "bar" .Data.Bar}}
+<main class="body">
+  {{with .Data.Warning}}<p class="banner off">{{.}}</p>{{end}}
+  {{with .Data.Note}}<p class="banner done"><svg aria-hidden="true"><use href="#g-ok"/></svg>{{.}}</p>{{end}}
+  {{with .Data.Empty}}<p class="empty">{{.}}</p>{{end}}
+  {{range .Data.Rooms}}
+  <h2>{{.Name}} <span class="sum">{{.Sum}}</span></h2>
+  {{range .Tasks}}
+  <div class="row{{if .Quiet}} quiet{{end}}">
+    <svg class="g {{.Icon}}" aria-hidden="true"><use href="#g-{{.Icon}}"/></svg>
+    <div><p class="name">{{.Name}}</p><p class="meta">{{with .Strong}}<strong>{{.}}</strong> {{end}}{{.Meta}}</p></div>
+    <a class="done" href="/maintenance/{{.ID}}/done">Done</a>
+  </div>
+  {{end}}
+  {{end}}
+</main>
+{{with .Data.Sheet}}
+<div class="scrim">
+  <div class="sheet" role="dialog" aria-label="{{.Name}}">
+    {{if not .When}}
+    <h2>{{.Name}}: done today?</h2>
+    {{with .How}}<p class="how">{{.}}</p>{{end}}
+    <p class="last">{{.Last}}</p>
+    {{with .Error}}<p class="problem">{{.}}</p>{{end}}
+    <form method="post" action="/maintenance/{{.ID}}/done" class="actions">
+      <input type="hidden" name="form_token" value="{{$.FormToken}}">
+      <button class="primary" type="submit">Done today</button>
+      <a class="secondary" href="/maintenance/{{.ID}}/when">Another date</a>
+      <a class="secondary plain" href="/maintenance">Cancel</a>
+    </form>
+    {{else}}
+    <h2>{{.Name}}: done when?</h2>
+    {{with .Error}}<p class="problem">{{.}}</p>{{end}}
+    {{if .Earlier}}
+    <form method="post" action="/maintenance/{{.ID}}/done" class="earlier">
+      <input type="hidden" name="form_token" value="{{$.FormToken}}">
+      <input type="date" name="date" min="{{.Min}}" max="{{.Today}}" required>
+      <button class="primary" type="submit">Done on that date</button>
+    </form>
+    {{else}}
+    <div class="days">
+      {{$id := .ID}}{{range .Days}}
+      <form method="post" action="/maintenance/{{$id}}/done">
+        <input type="hidden" name="form_token" value="{{$.FormToken}}">
+        <input type="hidden" name="date" value="{{.Date}}">
+        <button type="submit">{{.Label}}<small>{{.Small}}</small></button>
+      </form>
+      {{end}}
+      <a class="day" href="/maintenance/{{.ID}}/when?earlier">Earlier<small>Pick a date</small></a>
+    </div>
+    {{end}}
+    {{with .Note}}<p class="note">{{.}}</p>{{end}}
+    <div class="actions one"><a class="secondary plain" href="/maintenance">Cancel</a></div>
+    {{end}}
+  </div>
+</div>
+{{end}}
+{{end}}

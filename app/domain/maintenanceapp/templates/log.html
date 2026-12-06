@@ -1,0 +1,14 @@
+{{/* What was done: the maintenance log, newest first, read from Home
+   Assistant (design/mockups/screens-calm.html, "log"). Nothing here can
+   clear it (docs/08). */}}
+{{define "body-class"}}paper{{end}}
+{{define "title"}}What was done{{end}}
+{{define "content"}}
+{{template "bar" .Data.Bar}}
+<main class="body">
+  {{with .Data.Error}}<p class="banner off">{{.}}</p>{{end}}
+  {{range .Data.Entries}}
+  <div class="log"><p class="d">{{.Date}}</p><p class="t">{{.Task}}</p><p class="r">{{.Room}}</p></div>
+  {{else}}{{if not .Data.Error}}<p class="empty">Nothing recorded yet.</p>{{end}}{{end}}
+</main>
+{{end}}
