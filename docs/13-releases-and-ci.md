@@ -59,8 +59,7 @@ x86_64 emulator, freshly made:
 
 1. Install the **previous release's** APK, as downloaded, and make it Device
    Owner.
-2. Point it at a fake release server serving this release (a test
-   certificate authority trusted on the emulator).
+2. Point it at a fake release server serving this release.
 3. Check it finds, checks and installs the new APK **with no tap**, and the
    new version starts and answers its health check.
 4. And that it **refuses**: an APK signed by another key, a wrong hash, a
@@ -81,6 +80,17 @@ the emulator and nothing in the APK differs between the test and the wall.
 That is safe because the address is not what protects the tablet: an APK
 from anywhere is installed only if it is signed with the release key
 (doc 12).
+
+**Built** (`scripts/update-e2e`, `make update-e2e`, 5 Dec 2026), more simply
+than first planned. The fake GitHub runs on the machine running the test,
+and `adb reverse` makes it `127.0.0.1:8787` on the emulator: the one address
+the app already reaches over plain HTTP, for its own Go core. So no test
+certificate authority, no root on the emulator, and the same steps on a
+development machine as in CI. It installs the old version as Device Owner,
+checks each refusal by the reason the updater logs, then the update: the
+new version installed with no tap, started again by itself, back in lock
+task, its core healthy. About a minute and a half on a warm machine, plus
+the emulator's boot.
 
 ## Brought from reconcile-checks and Scanner (in the skeleton milestone)
 

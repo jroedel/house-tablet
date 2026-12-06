@@ -191,3 +191,41 @@ apk: aar ## The app, as debug APKs for arm64 (the tablet) and x86_64 (the emulat
 .PHONY: android-lint
 android-lint: aar ## Android's lint on the shell; a warning fails it
 	cd android && ./gradlew --quiet lintDebug
+
+# ---------------------------------------------------------------------------
+# The updater's test (docs/13, "The update test, in an emulator"): the app at
+# E2E_OLD installed as Device Owner, refusing four wrong releases and then
+# updating itself to E2E_NEW with no tap. Two debug builds with those
+# versions, and the new one signed again with a throwaway key for the "another
+# key" case: made with openssl, never keytool, and nothing to do with the
+# release key (CLAUDE.md, section 6).
+#
+# On a development machine it starts a wiped emulator and stops it after; CI
+# passes E2E_SERIAL for an emulator of its own.
+
+BUILD_TOOLS          ?= $(ANDROID_HOME)/build-tools/36.0.0
+E2E_OLD              ?= v0.0.1
+E2E_NEW              ?= v0.0.2
+E2E_SERIAL           ?=
+E2E                  := build/e2e
+APK_X86              := android/app/build/outputs/apk/debug/app-x86_64-debug.apk
+
+.PHONY: update-e2e
+update-e2e: aar ## The updater's test in an Android emulator (needs KVM; about five minutes)
+	@mkdir -p $(E2E)
+	cd android && ./gradlew --quiet assembleDebug -PappVersion=$(E2E_OLD)
+	cp $(APK_X86) $(E2E)/old.apk
+	cd android && ./gradlew --quiet assembleDebug -PappVersion=$(E2E_NEW)
+	cp $(APK_X86) $(E2E)/new.apk
+	@[ -f $(E2E)/throwaway.pk8 ] || { \
+		openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=house-tablet update-e2e (throwaway)" \
+			-keyout $(E2E)/throwaway.pem -out $(E2E)/throwaway.crt 2>/dev/null && \
+		openssl pkcs8 -topk8 -nocrypt -in $(E2E)/throwaway.pem -outform DER -out $(E2E)/throwaway.pk8; }
+	$(BUILD_TOOLS)/apksigner sign --key $(E2E)/throwaway.pk8 --cert $(E2E)/throwaway.crt \
+		--out $(E2E)/wrong-key.apk $(E2E)/new.apk
+	@serial="$(E2E_SERIAL)"; started=""; \
+	if [ -z "$$serial" ]; then serial=$$(scripts/emulator start); started=1; fi; \
+	$(GO) run ./scripts/update-e2e -adb $(ANDROID_HOME)/platform-tools/adb -serial "$$serial" \
+		-old $(E2E)/old.apk -old-tag $(E2E_OLD) -new $(E2E)/new.apk -new-tag $(E2E_NEW) \
+		-wrong-key $(E2E)/wrong-key.apk; status=$$?; \
+	if [ -n "$$started" ]; then scripts/emulator stop; fi; exit $$status
