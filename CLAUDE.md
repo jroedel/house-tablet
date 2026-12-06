@@ -12,13 +12,15 @@ answer it, add it to that doc's **Open questions** rather than inventing a
 specific. Code starts when the docs it depends on are **agreed** (the status
 table in `docs/README.md`).
 
-**Every change starts from a GitHub issue** (Jeff, 5 Dec 2026), once the
-first version of these docs is on GitHub. An agent works on an issue Jeff
-opened or agreed to, on a branch, and its pull request says which issue it
-closes (`Closes #N`). A question that comes up while working goes in a
-comment on the issue, or in a new issue, rather than being decided on the
-way; the docs' **Open questions** are where the answer is recorded once it
-is given. Issues are public, like the code: no real data in them.
+**Every change is a pull request, with no issue needed first** (Jeff,
+6 Dec 2026, in place of 5 Dec's "every change starts from an issue"). An
+agent works on what Jeff asked for or agreed to, on a branch; the pull
+request's description says what it is and why. A question that comes up
+while working is asked, or goes in the PR's description, rather than being
+decided on the way; the docs' **Open questions** are where the answer is
+recorded once it is given. An issue is still right for something that
+outlives a PR (a request to the site, a bug found later). Pull requests and
+issues are public, like the code: no real data in them.
 
 **The skeleton and push to deploy are built and on the wall** (5 Dec
 2026): every merge that changes the app is a signed release, and the tablet
