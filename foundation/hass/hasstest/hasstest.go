@@ -10,6 +10,7 @@
 package hasstest
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"maps"
@@ -162,7 +163,10 @@ func (s *Server) RemoveState(entity string) {
 // SetStatistics sets what recorder/statistics_during_period answers for a
 // statistic id: rows of {"start": ms, "end": ms, "change": x, "mean": y},
 // already in the units the caller asks for. Each row answers with only the
-// types a query asks for.
+// types a query asks for. A row may give "sum" instead of "change", and its
+// change is then the recorder's: its sum less the newest sum before it, or
+// the whole sum for the statistic's first row. Rows answer in order of
+// start, and the period asked for is not looked at: every row is an hour.
 func (s *Server) SetStatistics(id string, rows []map[string]any) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -386,8 +390,16 @@ func (s *Server) handle(c *conn, msg map[string]any) {
 							out[name] = row[name]
 						}
 					}
+					// A row with a sum and no change of its own answers
+					// the recorder's change: its sum less the newest sum
+					// before it, or less zero when it has none. So the
+					// first row a statistic ever has gives its whole sum.
+					if _, has := row["change"]; !has && row["sum"] != nil && slices.Contains(types, any("change")) {
+						out["change"] = num(row["sum"]) - sumBefore(s.stats[sid], t)
+					}
 					rows = append(rows, out)
 				}
+				slices.SortFunc(rows, func(a, b map[string]any) int { return cmp.Compare(num(a["start"]), num(b["start"])) })
 				if rows != nil {
 					out[sid] = rows
 				}
@@ -503,6 +515,19 @@ func compressed(st State) map[string]any {
 		attrs = map[string]any{}
 	}
 	return map[string]any{"s": st.State, "a": attrs, "lc": float64(st.Changed.UnixMilli()) / 1000}
+}
+
+// sumBefore is the sum of the newest of rows that starts before t, or zero.
+func sumBefore(rows []map[string]any, t time.Time) float64 {
+	var newest time.Time
+	var sum float64
+	for _, r := range rows {
+		rt := time.UnixMilli(int64(num(r["start"])))
+		if r["sum"] != nil && rt.Before(t) && rt.After(newest) {
+			newest, sum = rt, num(r["sum"])
+		}
+	}
+	return sum
 }
 
 func num(v any) float64 {
