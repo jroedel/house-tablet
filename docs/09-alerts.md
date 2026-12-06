@@ -73,8 +73,13 @@ public repository.
 
 **Who sees it.** The System alerts are for Jeff and go to his phone; the
 tablet shows only what a Father can see to or should know about. The phone
-alerts go to Jeff's phone only today; which phones get Urgent is open
-question 2.
+alerts go to Jeff's phone only today. **Urgent goes to the maintainers**
+(Jeff, 6 Dec 2026): several people, whose list is kept in Home Assistant,
+not here, so adding or removing someone is a change in Home Assistant with
+no release, and no name is ever in this public repository. How Home
+Assistant holds the list (a notification group, or a label on people) is
+the site's to choose, through its loop (`../shrine-network`); the tablet
+neither reads nor sends to it.
 
 **When the tablet can't reach Home Assistant**, that is not an alert from
 the house; the tablet says so itself and never shows a green it can't vouch
@@ -110,9 +115,10 @@ its change loop (`shrine-network`), one kind of alert at a time.
 
 ## Open questions
 
-1. **Who gets Urgent on their phone**: Jeff only, or every Father with the
-   app? (Jeff's to answer. It is Home Assistant's notification, the site's
-   work; the tablet doesn't send it.)
+1. ~~**Who gets Urgent on their phone**: Jeff only, or every Father with
+   the app?~~ The maintainers, a list kept in Home Assistant (Jeff, 6 Dec
+   2026; "Who sees it", above). Attention stays with Jeff's phone unless
+   he says otherwise.
 2. **Does the tablet make a sound for Urgent**, and at night too? A sound
    in an empty kitchen at 3 a.m. helps nobody; the phone alarm is what
    wakes someone. **Proposed:** one chime when an Urgent alert begins,

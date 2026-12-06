@@ -54,6 +54,12 @@ open question 4.
 ## What to write
 
 - Model, Android version, security-update support.
+- **Where** (Jeff, 6 Dec 2026): on the kitchen's north wall, to the left
+  of the balcony door, off to the side of the small appliances, so it is
+  seen from the room without being in the way of the counter. The height
+  is still to choose: eye level for someone standing, so Done can be
+  pressed without reaching. The midday contrast check (doc 06) is made
+  there, against the light from the room's windows.
 - **The wall**: mount or in-wall frame, removable for service.
 - **Power**: in-wall USB-C or PoE to USB-C; no cable down the wall.
 - **Battery** always plugged in: charge limit if the tablet has one, or a
