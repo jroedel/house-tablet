@@ -233,18 +233,35 @@ android-lint: aar ## Android's lint on the shell; a warning fails it
 
 # ---------------------------------------------------------------------------
 # The house's configuration onto a device (docs/11): Home Assistant's
-# address, the tablet's token from sexton on fd 3, and the house setting
-# from a file kept in ../shrine-network, never here. Run against the tablet
-# only with Jeff's yes, each time (CLAUDE.md, "Who does what").
+# address, the tablet's token and the way out's PIN from sexton (fd 3 and 4),
+# and the house setting from a file kept in ../shrine-network, never here.
+# Run against the tablet only with Jeff's yes, each time (CLAUDE.md, "Who
+# does what"). `tablet-pin` puts the PIN alone, before anything else, so the
+# way out can be tried first. SCREEN_ON= and SCREEN_OFF= (HH:MM) go with
+# either; unset, the tablet keeps 09:00 and 20:00.
 #
 #   make tablet-config SERIAL=<adb serial> HA_URL=http://192.0.2.10:8123 HOUSE=../shrine-network/<file>.json
+#   make tablet-pin SERIAL=<adb serial>
+#
+# sexton stops a command after 30 seconds unless told otherwise; the script
+# waits up to a minute for the tablet's answer, hence the timeout.
+
+screen_hours = $(if $(SCREEN_ON),--screen-on "$(SCREEN_ON)") $(if $(SCREEN_OFF),--screen-off "$(SCREEN_OFF)")
 
 .PHONY: tablet-config
-tablet-config: ## Put Home Assistant and the house on a device, the token from sexton (SERIAL= HA_URL= HOUSE=)
+tablet-config: ## Put Home Assistant, the house and the PIN on a device, from sexton (SERIAL= HA_URL= HOUSE=)
 	@test -n "$(SERIAL)" -a -n "$(HA_URL)" -a -n "$(HOUSE)" || { echo "make tablet-config SERIAL=<adb serial> HA_URL=<address> HOUSE=<file>"; exit 2; }
-	sexton secret run HOMEASSISTANT_TABLET_TOKEN --site ../shrine-network \
-		--reason "the kitchen tablet's configuration (make tablet-config)" -- \
-		scripts/tablet-config --serial "$(SERIAL)" --ha-url "$(HA_URL)" --house "$(HOUSE)" /dev/fd/3
+	sexton secret run HOMEASSISTANT_TABLET_TOKEN HOUSE_TABLET_KIOSK_PIN --site ../shrine-network \
+		--reason "the kitchen tablet's configuration (make tablet-config)" --timeout 2m -- \
+		scripts/tablet-config --serial "$(SERIAL)" --ha-url "$(HA_URL)" --house "$(HOUSE)" \
+		--token /dev/fd/3 --pin /dev/fd/4 $(screen_hours)
+
+.PHONY: tablet-pin
+tablet-pin: ## Put the way out's PIN alone on a device, from sexton (SERIAL=)
+	@test -n "$(SERIAL)" || { echo "make tablet-pin SERIAL=<adb serial>"; exit 2; }
+	sexton secret run HOUSE_TABLET_KIOSK_PIN --site ../shrine-network \
+		--reason "the kitchen tablet's way-out PIN (make tablet-pin)" --timeout 2m -- \
+		scripts/tablet-config --serial "$(SERIAL)" --pin /dev/fd/3 $(screen_hours)
 
 # ---------------------------------------------------------------------------
 # The updater's test (docs/13, "The update test, in an emulator"): the app at

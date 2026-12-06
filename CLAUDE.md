@@ -94,7 +94,8 @@ make aar            # gomobile bind: the core as build/core.aar, for arm64 and x
 make apk            # then the Gradle build: debug APKs (arm64, x86_64) signed with the build's own debug key
 make android-lint   # Android lint on the shell; a warning fails it
 make update-e2e     # in an Android emulator: refuses four wrong releases, then updates itself with no tap, as Device Owner
-make tablet-config  # Home Assistant, the token (from sexton) and the house onto a device; the tablet only with Jeff's yes
+make tablet-config  # Home Assistant, the token and PIN (from sexton) and the house onto a device; the tablet only with Jeff's yes
+make tablet-pin     # the way out's PIN alone (from sexton) onto a device; the tablet only with Jeff's yes
 make sync           # after a merge: this checkout to GitHub's main, fast-forward only; merged branches dropped
 ```
 
