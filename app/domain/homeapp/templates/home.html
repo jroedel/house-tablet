@@ -2,8 +2,21 @@
    "home-offline"): the time, the date and the weather down one left edge
    (data-ink, docs/06); water, heating and power down the side; the corner
    says only what it can vouch for. */}}
+{{define "body-class"}}{{if .Data.Urgent}}urgent{{end}}{{end}}
 {{define "content"}}
 {{template "icons"}}
+{{with .Data.Urgent}}
+<div class="top"><span>Urgent</span><span data-clock-time>{{$.Data.Time}}</span></div>
+<div class="what" role="alert">
+  <svg class="sign" aria-hidden="true"><use href="#g-urgent"/></svg>
+  <div>
+    <h1>{{.Title}}</h1>
+    {{with .Check}}<p class="check">{{.}}</p>{{end}}
+    {{with .Since}}<p class="since">{{.}}{{if $.Data.Urgent.More}}, and {{$.Data.Urgent.More}} more urgent{{end}}</p>{{end}}
+  </div>
+  <p class="act"><a href="/alerts">What to do</a></p>
+</div>
+{{else}}
 <svg width="0" height="0" class="defs" aria-hidden="true">
   <symbol id="i-ok" viewBox="0 0 40 40">
     <circle cx="20" cy="20" r="17.5" fill="none" stroke="currentColor" stroke-width="2.5"/>
@@ -48,5 +61,6 @@
   <p class="k">Water, heating and power</p>
   <p class="waiting">They show here once the tablet is connected to the house.</p>
 </div>{{end}}
-{{if .Data.Configured}}<nav class="ways"><a href="/maintenance">Maintenance</a></nav>{{end}}
+{{if .Data.Configured}}<nav class="ways"><a href="/maintenance">Maintenance</a><a href="/alerts">Alerts</a></nav>{{end}}
+{{end}}
 {{end}}

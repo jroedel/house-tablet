@@ -5,10 +5,13 @@
 // Calm by design: from across the kitchen it should look fine nearly all the
 // time. The time and the date, the weather under them, water and heating
 // this month down the side, and in the corner the one thing it can vouch
-// for: whether it reaches Home Assistant. Never a green it can't vouch for
-// (docs/05): until the alerts are read (a later PR), a connected corner says
-// "Connected", not "All well"; out of reach, it says so, and the numbers
-// fade and carry their age.
+// for. Never a green it can't vouch for (docs/05): "All well" only when
+// Home Assistant answers and every alert has been read and is off; a count
+// of what to see to when something is Attention; out of reach, it says so,
+// and the numbers fade and carry their age.
+//
+// Only an Urgent alert changes the whole screen (docs/09): red, what it
+// is, what to check, since when, and the way to Alerts.
 package homeapp
 
 import (
@@ -20,7 +23,7 @@ import (
 	"time"
 
 	"github.com/jroedel/house-tablet/app/sdk/page"
-	"github.com/jroedel/house-tablet/business/domain/task/taskbus"
+	"github.com/jroedel/house-tablet/business/domain/alert/alertbus"
 	"github.com/jroedel/house-tablet/business/sdk/house"
 )
 
@@ -32,17 +35,18 @@ type House interface {
 	Snapshot() house.Snapshot
 }
 
-// Tasks is what Home reads of the maintenance board: the tasks overdue,
-// which are Attention (docs/09) and go in the corner.
-type Tasks interface {
-	Overdue() []taskbus.Task
+// Alerts is what Home reads of the alerts (business/domain/alert/alertbus).
+type Alerts interface {
+	Urgent() []alertbus.Alert
+	ToSeeTo() int
+	Unchecked() bool
 }
 
 // Config is what the app needs.
 type Config struct {
 	Render *page.Renderer
 	House  House
-	Tasks  Tasks
+	Alerts Alerts
 
 	// Location is the tablet's time zone, as the shell reports it. Go on
 	// Android can't always find the local zone by itself (mobile/), and a
@@ -68,6 +72,7 @@ func New(cfg Config) (*App, error) {
 	if err := cfg.Render.Add("home", templates, "templates/home.html"); err != nil {
 		return nil, err
 	}
+	cfg.Render.DrawsUrgent("home")
 
 	return &App{cfg: cfg}, nil
 }
@@ -91,6 +96,15 @@ type View struct {
 	Stale bool
 
 	Side []Measure
+
+	// Urgent is the newest Urgent alert, or nil; with it, Home is red.
+	Urgent *Urgent
+}
+
+// Urgent is Home when an Urgent alert is on.
+type Urgent struct {
+	Title, Check, Since string
+	More                int
 }
 
 // Corner is the top corner: an icon, by name, and its words, and where a
@@ -99,7 +113,7 @@ type Corner struct {
 	Icon  string // "ok", "info", "off", "attn"
 	Text  string
 	Plain bool   // drawn without its pill: nothing to see to
-	Href  string // "/maintenance"
+	Href  string // "/alerts"
 }
 
 // Weather is the line under the date.
@@ -130,11 +144,27 @@ func (a *App) Home(w http.ResponseWriter, r *http.Request) {
 
 	v := view(now, snap, a.cfg.Location)
 
-	// Something to see to this week (docs/09, Attention): only the corner
-	// changes, a small amber triangle and a count, a tap away from it.
-	if snap.Status == house.Connected && a.cfg.Tasks != nil {
-		if n := len(a.cfg.Tasks.Overdue()); n > 0 {
-			v.Corner = Corner{Icon: "attn", Text: fmt.Sprintf("%d to see to", n), Href: "/maintenance"}
+	if a.cfg.Alerts != nil {
+		// Urgent, even out of reach: the last known Urgent is still red,
+		// since a burst pipe doesn't stop because the Wi-Fi did.
+		if u := a.cfg.Alerts.Urgent(); len(u) > 0 {
+			v.Urgent = &Urgent{Title: u[0].Title, Check: u[0].Check, More: len(u) - 1}
+			if !u[0].Since.IsZero() {
+				v.Urgent.Since = "Since " + page.When(u[0].Since.In(a.cfg.Location), now)
+			}
+		}
+
+		if snap.Status == house.Connected {
+			switch n := a.cfg.Alerts.ToSeeTo(); {
+			case n > 0:
+				// Something to see to this week (docs/09, Attention): only
+				// the corner changes, a small amber triangle and a count.
+				v.Corner = Corner{Icon: "attn", Text: fmt.Sprintf("%d to see to", n), Href: "/alerts"}
+			case a.cfg.Alerts.Unchecked():
+				v.Corner = Corner{Icon: "info", Text: "Can't check everything", Href: "/alerts"}
+			default:
+				v.Corner = Corner{Icon: "ok", Text: "All well", Plain: true, Href: "/alerts"}
+			}
 		}
 	}
 

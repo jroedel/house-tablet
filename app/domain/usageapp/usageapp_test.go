@@ -174,7 +174,7 @@ func TestWords(t *testing.T) {
 		{time.Date(2026, 12, 3, 18, 0, 0, 0, time.UTC), "Thursday, 6:00 p.m."},
 		{time.Date(2026, 11, 20, 18, 0, 0, 0, time.UTC), "20 November"},
 	} {
-		if got := when(c.t, now); got != c.want {
+		if got := page.When(c.t, now); got != c.want {
 			t.Errorf("when(%v) = %q, want %q", c.t, got, c.want)
 		}
 	}

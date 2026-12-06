@@ -27,7 +27,8 @@
 //
 // Behind the session: Home; /events, the stream that tells the page the
 // house has changed (app/sdk/live); Maintenance, whose Done is the one
-// write; and Water and power.
+// write; Water and power; and Alerts, whose Urgent is also drawn over every
+// other screen.
 //
 // Copied from reconcile-checks' muxer, less its routes.
 package muxer
@@ -39,6 +40,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jroedel/house-tablet/app/domain/alertapp"
 	"github.com/jroedel/house-tablet/app/domain/homeapp"
 	"github.com/jroedel/house-tablet/app/domain/launchapp"
 	"github.com/jroedel/house-tablet/app/domain/maintenanceapp"
@@ -47,6 +49,7 @@ import (
 	"github.com/jroedel/house-tablet/app/sdk/live"
 	"github.com/jroedel/house-tablet/app/sdk/mid"
 	"github.com/jroedel/house-tablet/app/sdk/page"
+	"github.com/jroedel/house-tablet/business/domain/alert/alertbus"
 	"github.com/jroedel/house-tablet/business/domain/task/taskbus"
 	"github.com/jroedel/house-tablet/business/domain/usage/usagebus"
 	"github.com/jroedel/house-tablet/business/sdk/house"
@@ -120,10 +123,31 @@ func New(cfg Config) (http.Handler, error) {
 	if cfg.House == nil {
 		cfg.House = noHouse{}
 	}
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	if cfg.Location == nil {
+		cfg.Location = time.Local
+	}
 
 	tasks := taskbus.New(cfg.House, cfg.Now, cfg.Location)
+	alerts := alertbus.New(cfg.House, tasks, cfg.Now)
 
-	home, err := homeapp.New(homeapp.Config{Render: cfg.Render, House: cfg.House, Tasks: tasks, Location: cfg.Location, Now: cfg.Now})
+	// Urgent over every screen (docs/09): each page asks as it is drawn,
+	// and /events redraws it when the alert's sensor changes.
+	cfg.Render.SetUrgent(func() *page.Urgent {
+		u := alerts.Urgent()
+		if len(u) == 0 {
+			return nil
+		}
+		b := &page.Urgent{Title: u[0].Title, Check: u[0].Check, More: len(u) - 1}
+		if !u[0].Since.IsZero() {
+			b.Since = "Since " + page.When(u[0].Since.In(cfg.Location), cfg.Now().In(cfg.Location))
+		}
+		return b
+	})
+
+	home, err := homeapp.New(homeapp.Config{Render: cfg.Render, House: cfg.House, Alerts: alerts, Location: cfg.Location, Now: cfg.Now})
 	if err != nil {
 		return nil, err
 	}
@@ -133,6 +157,12 @@ func New(cfg Config) (http.Handler, error) {
 	app := http.NewServeMux()
 	maintenance, err := maintenanceapp.New(maintenanceapp.Config{
 		Log: cfg.Log, Render: cfg.Render, Tasks: tasks, House: cfg.House, Location: cfg.Location, Now: cfg.Now,
+	})
+	if err != nil {
+		return nil, err
+	}
+	alertScreen, err := alertapp.New(alertapp.Config{
+		Log: cfg.Log, Render: cfg.Render, Alerts: alerts, House: cfg.House, Location: cfg.Location, Now: cfg.Now,
 	})
 	if err != nil {
 		return nil, err
@@ -153,6 +183,7 @@ func New(cfg Config) (http.Handler, error) {
 	app.HandleFunc("GET /maintenance/{task}/when", maintenance.WhenSheet)
 	app.HandleFunc("POST /maintenance/{task}/done", maintenance.Done)
 	app.HandleFunc("GET /water", water.Water)
+	app.HandleFunc("GET /alerts", alertScreen.Alerts)
 
 	// The open routes.
 	root := http.NewServeMux()

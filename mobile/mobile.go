@@ -38,6 +38,8 @@ import (
 	"github.com/jroedel/house-tablet/app/sdk/mid"
 	"github.com/jroedel/house-tablet/app/sdk/muxer"
 	"github.com/jroedel/house-tablet/app/sdk/page"
+	"github.com/jroedel/house-tablet/business/domain/alert/alertbus"
+	"github.com/jroedel/house-tablet/business/domain/task/taskbus"
 	"github.com/jroedel/house-tablet/business/sdk/house"
 	"github.com/jroedel/house-tablet/foundation/logger"
 	"github.com/jroedel/house-tablet/foundation/web"
@@ -102,6 +104,7 @@ type core struct {
 	sessions *mid.Sessions
 	stop     context.CancelFunc
 	done     chan struct{}
+	alerts   *alertbus.Bus
 }
 
 var (
@@ -185,7 +188,8 @@ func Start(o *Options) (*Session, error) {
 	}
 
 	ctx, stop := context.WithCancel(context.Background())
-	c := &core{port: port, sessions: sessions, stop: stop, done: make(chan struct{})}
+	c := &core{port: port, sessions: sessions, stop: stop, done: make(chan struct{}),
+		alerts: alertbus.New(home, taskbus.New(home, nil, loc), nil)}
 
 	// Connected for as long as the core runs; Stop ends it with the rest.
 	go home.Run(ctx)
@@ -235,6 +239,30 @@ func Healthy() bool {
 	}
 
 	return healthz(c.port) == nil
+}
+
+// Urgent is when the newest Urgent alert began, in milliseconds since 1970,
+// or 0 when none is on: what the shell asks to wake the screen at any hour
+// and chime once in the day (docs/09). It grows when another begins, so
+// the shell chimes for each new one and never again for the same.
+//
+// A number rather than a yes or no for that reason, and asked of the core
+// rather than told by the page: the page may not be showing (the screen
+// off at night is exactly when it matters), the core always runs.
+func Urgent() int64 {
+	mu.Lock()
+	c := running
+	mu.Unlock()
+
+	if c == nil {
+		return 0
+	}
+
+	var newest int64
+	for _, a := range c.alerts.Urgent() {
+		newest = max(newest, a.Since.UnixMilli(), 1)
+	}
+	return newest
 }
 
 func healthz(port int) error {

@@ -206,3 +206,40 @@ button { font: inherit; cursor: pointer; }
 .wp .stat .u { font: 400 21px/1.2 "Ubuntu", sans-serif; }
 .wp .say { font: 400 19px/1.45 "Inter", sans-serif; color: var(--ink-2); margin-top: 8px; }
 .wp hr { border: 0; border-top: 1px solid var(--rule); margin: 18px 0 4px; }
+
+/* Urgent over another screen (design/mockups/screens-calm.html,
+   "urgent-over"). Red is for Urgent and nothing else (docs/09). */
+.urgent-band { flex: none; height: 150px; background: var(--urgent); color: var(--white);
+               display: grid; grid-template-columns: 84px 1fr auto; column-gap: 26px; align-items: center; padding: 0 40px 0 44px; }
+.urgent-band svg { width: 84px; height: 84px; animation: beat 2.4s ease-in-out infinite; }
+.urgent-band .t { font: 400 44px/1.1 "Ubuntu", sans-serif; }
+.urgent-band .c { font: 400 23px/1.35 "Inter", sans-serif; margin-top: 8px; opacity: .95; }
+.urgent-band a { height: 70px; padding: 0 36px; border-radius: 35px; background: var(--white); color: var(--urgent);
+                 font: 500 27px/70px "Ubuntu", sans-serif; }
+@keyframes beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .urgent-band svg, .urgent .sign { animation: none; } }
+
+/* Home, Urgent (design/mockups/home-calm.html, "urgent"): the whole screen
+   red, what it is, what to check, since when, and the way to Alerts. */
+body.urgent { background: var(--urgent); color: var(--white); }
+.urgent .top { position: absolute; left: 48px; right: 40px; top: 36px; display: flex; justify-content: space-between;
+               font: 400 28px/1.2 "Ubuntu", sans-serif; }
+.urgent .what { position: absolute; left: 48px; right: 48px; top: 150px; display: grid; grid-template-columns: 132px 1fr; column-gap: 36px; }
+.urgent .sign { width: 132px; height: 132px; animation: beat 2.4s ease-in-out infinite; transform-origin: center; }
+.urgent h1 { font: 400 66px/1.05 "Ubuntu", sans-serif; letter-spacing: -.5px; }
+.urgent .check { font: 400 32px/1.35 "Ubuntu", sans-serif; margin-top: 18px; max-width: 760px; }
+.urgent .since { font: 400 24px/1.3 "Inter", sans-serif; margin-top: 14px; opacity: .9; }
+.urgent .act { grid-column: 2; margin-top: 34px; display: flex; gap: 16px; }
+.urgent .act a { height: 72px; padding: 0 40px; border-radius: 36px; font: 500 28px/72px "Ubuntu", sans-serif;
+                 background: var(--white); color: var(--urgent); }
+
+/* Alerts (design/mockups/screens-calm.html, "alerts"). */
+.row.now { padding: 16px 0; align-items: start; grid-template-columns: 40px 1fr auto; }
+.row.now svg.g { width: 40px; height: 40px; }
+.row.now .name { font-size: 29px; }
+.row.now .check { font: 400 21px/1.45 "Inter", sans-serif; margin-top: 6px; max-width: 640px; }
+.row.now .when { font: 400 19px/1.4 "Inter", sans-serif; color: var(--ink-2); text-align: right; padding-top: 6px; }
+.row.past { padding: 10px 0; grid-template-columns: 40px 1fr auto; color: var(--ink-2); }
+.row.past .name { font-size: 23px; color: var(--ink-2); }
+.row.past .when { font: 400 19px/1.4 "Inter", sans-serif; color: var(--ink-2); }
+.row.past svg.g { width: 28px; height: 28px; justify-self: center; }

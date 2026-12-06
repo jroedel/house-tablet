@@ -31,6 +31,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jroedel/house-tablet/app/sdk/mid"
 )
@@ -52,7 +53,17 @@ type View struct {
 
 	Stylesheet, Script string
 
+	// Urgent is an Urgent alert on now, drawn as a red band at the top of
+	// every screen but Home and Alerts, which draw it themselves (docs/09).
+	Urgent *Urgent
+
 	Data any
+}
+
+// Urgent is the band: the newest Urgent alert, and how many more.
+type Urgent struct {
+	Title, Check, Since string
+	More                int
 }
 
 // Bar is the top bar of every screen behind Home (templates/base.html,
@@ -75,7 +86,21 @@ type Renderer struct {
 
 	pages  map[string]*template.Template
 	assets map[string]asset // by name, e.g. "app.css", "img/logo-negative.png"
+
+	urgent    func() *Urgent
+	ownUrgent map[string]bool
 }
+
+// SetUrgent tells every page how to ask for an Urgent alert. Set once,
+// before the server serves.
+func (r *Renderer) SetUrgent(f func() *Urgent) { r.urgent = f }
+
+// DrawsUrgent marks a page that shows Urgent its own way (Home all red,
+// Alerts in its list), so the band isn't drawn over it too. A page can't
+// say so in its template: an empty {{define}} doesn't replace the base's
+// (text/template's rule), and a body written only to be non-empty would
+// read as a mistake.
+func (r *Renderer) DrawsUrgent(name string) { r.ownUrgent[name] = true }
 
 type asset struct {
 	body []byte
@@ -86,11 +111,12 @@ type asset struct {
 // New loads the embedded files and the shared base.
 func New(log *slog.Logger, sessions *mid.Sessions, version string) (*Renderer, error) {
 	r := &Renderer{
-		log:      log,
-		sessions: sessions,
-		version:  version,
-		pages:    make(map[string]*template.Template),
-		assets:   make(map[string]asset),
+		log:       log,
+		sessions:  sessions,
+		version:   version,
+		pages:     make(map[string]*template.Template),
+		assets:    make(map[string]asset),
+		ownUrgent: map[string]bool{},
 	}
 
 	err := fs.WalkDir(assetsFS, "assets", func(p string, d fs.DirEntry, err error) error {
@@ -185,6 +211,9 @@ func (r *Renderer) Render(w http.ResponseWriter, req *http.Request, status int, 
 		Script:     r.URL("app.mjs"),
 		Data:       data,
 	}
+	if r.urgent != nil && view.Session && !r.ownUrgent[name] {
+		view.Urgent = r.urgent()
+	}
 
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "base", view); err != nil {
@@ -271,4 +300,25 @@ func Thousands(f float64) string {
 		return "-" + string(out)
 	}
 	return string(out)
+}
+
+// Clock is a time as a kitchen reads it: "6:52 a.m.".
+func Clock(t time.Time) string { return meridiem.Replace(t.Format("3:04 PM")) }
+
+var meridiem = strings.NewReplacer("AM", "a.m.", "PM", "p.m.")
+
+// When is a past moment from now's point of view: "6:52 a.m.",
+// "yesterday, 6:00 p.m.", "Thursday, 6:00 p.m.", "20 November".
+func When(t, now time.Time) string {
+	y, m, d := now.Date()
+	today := time.Date(y, m, d, 0, 0, 0, 0, now.Location())
+	switch {
+	case !t.Before(today):
+		return Clock(t)
+	case !t.Before(today.AddDate(0, 0, -1)):
+		return "yesterday, " + Clock(t)
+	case !t.Before(today.AddDate(0, 0, -6)):
+		return t.Format("Monday") + ", " + Clock(t)
+	}
+	return t.Format("2 January")
 }
