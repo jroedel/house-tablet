@@ -1,27 +1,40 @@
 // Package homeapp is Home: the screen the kitchen sees all day
-// (docs/05-screens.md, docs/06-brand-and-look.md).
+// (docs/05-screens.md, docs/06-brand-and-look.md;
+// design/mockups/screens-calm.html).
 //
 // Calm by design: from across the kitchen it should look fine nearly all the
-// time. Today, before the core reads Home Assistant, it shows the time and
-// the date, the brand, and says plainly that the house is not connected yet
-// -- never a green it can't vouch for (docs/05, "When Home Assistant can't be
-// reached").
+// time. The time and the date, the weather under them, water and heating
+// this month down the side, and in the corner the one thing it can vouch
+// for: whether it reaches Home Assistant. Never a green it can't vouch for
+// (docs/05): until the alerts are read (a later PR), a connected corner says
+// "Connected", not "All well"; out of reach, it says so, and the numbers
+// fade and carry their age.
 package homeapp
 
 import (
 	"embed"
+	"fmt"
+	"math"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/jroedel/house-tablet/app/sdk/page"
+	"github.com/jroedel/house-tablet/business/sdk/house"
 )
 
 //go:embed templates
 var templates embed.FS
 
+// House is what Home reads: the house now (business/sdk/house).
+type House interface {
+	Snapshot() house.Snapshot
+}
+
 // Config is what the app needs.
 type Config struct {
 	Render *page.Renderer
+	House  House
 
 	// Location is the tablet's time zone, as the shell reports it. Go on
 	// Android can't always find the local zone by itself (mobile/), and a
@@ -55,11 +68,220 @@ func New(cfg Config) (*App, error) {
 type View struct {
 	Time string // "10:42"
 	Date string // "Saturday, 5 December"
+
+	Corner Corner
+
+	// Weather is today's forecast, or nil: not configured, or not yet heard.
+	Weather *Weather
+
+	// Connected is false before the house is configured: the side then says
+	// what will be there, not empty boxes.
+	Configured bool
+
+	// Stale is true when Home Assistant can't be reached: what is shown is
+	// what was last known, faded, each with its age.
+	Stale bool
+
+	Side []Measure
+}
+
+// Corner is the top corner: an icon, by name, and its words.
+type Corner struct {
+	Icon  string // "ok", "info", "off"
+	Text  string
+	Plain bool // drawn without its pill: nothing to see to
+}
+
+// Weather is the line under the date.
+type Weather struct {
+	Icon  string // a symbol in home.html: sun, partly, cloud, rain, snow, storm, fog, wind, night
+	Words string // "Partly cloudy"
+	Temps string // "high 64°, low 41°"
+}
+
+// Measure is one entry down the side.
+type Measure struct {
+	Label string // "Water this month"
+	Value string // "2,870", or words when Muted
+	Unit  string // "gallons"
+	Note  string // "6% less than last month so far"
+	AsOf  string // "As of 9:15 this morning", when stale
+	Muted bool   // a value in words: "Not connected yet"
 }
 
 // Home draws Home.
 func (a *App) Home(w http.ResponseWriter, r *http.Request) {
-	a.cfg.Render.Render(w, r, http.StatusOK, "home", clock(a.cfg.Now().In(a.cfg.Location)))
+	now := a.cfg.Now().In(a.cfg.Location)
+
+	var snap house.Snapshot
+	if a.cfg.House != nil {
+		snap = a.cfg.House.Snapshot()
+	}
+
+	a.cfg.Render.Render(w, r, http.StatusOK, "home", view(now, snap, a.cfg.Location))
+}
+
+// view is Home for the house as it is now.
+func view(now time.Time, s house.Snapshot, loc *time.Location) View {
+	v := clock(now)
+	v.Corner = corner(s.Status)
+	v.Configured = s.Status != house.NotConfigured
+	v.Stale = s.Status == house.Unreachable || s.Status == house.Refused
+
+	if s.Weather.Known {
+		v.Weather = weather(s.Weather)
+	}
+
+	if !v.Configured {
+		return v
+	}
+
+	water := Measure{Label: "Water this month", Unit: "gallons"}
+	switch {
+	case s.Water.Known:
+		water.Value = thousands(s.Water.Value)
+		if s.Water.HasLastMonth {
+			water.Note = compare(s.Water.Value, s.Water.LastMonth)
+		}
+		if v.Stale {
+			water.AsOf = asOf(s.Water.AsOf.In(loc), now)
+		}
+	default:
+		water.Value, water.Unit, water.Muted = "Not read yet", "", true
+	}
+
+	heating := Measure{Label: "Heating this month", Unit: "hours"}
+	switch {
+	case s.Heating.Known:
+		heating.Value = thousands(s.Heating.Value)
+		if v.Stale {
+			heating.AsOf = asOf(s.Heating.AsOf.In(loc), now)
+		}
+	default:
+		heating.Value, heating.Unit, heating.Muted = "Not read yet", "", true
+	}
+
+	// The electric utility's data isn't in Home Assistant yet (docs/10).
+	power := Measure{Label: "Power this month", Value: "Not connected yet", Muted: true}
+
+	v.Side = []Measure{water, heating, power}
+	return v
+}
+
+func corner(s house.Status) Corner {
+	switch s {
+	case house.Connected:
+		return Corner{Icon: "ok", Text: "Connected", Plain: true}
+	case house.Connecting:
+		return Corner{Icon: "info", Text: "Connecting to Home Assistant", Plain: true}
+	case house.Unreachable:
+		return Corner{Icon: "off", Text: "Can't reach Home Assistant"}
+	case house.Refused:
+		return Corner{Icon: "off", Text: "Can't sign in to Home Assistant"}
+	default:
+		return Corner{Icon: "info", Text: "Not connected yet", Plain: true}
+	}
+}
+
+// conditions is Home Assistant's weather conditions in Home's words, and
+// the icon for each.
+var conditions = map[string][2]string{
+	"clear-night":     {"Clear", "night"},
+	"cloudy":          {"Cloudy", "cloud"},
+	"exceptional":     {"Unusual weather", "cloud"},
+	"fog":             {"Fog", "fog"},
+	"hail":            {"Hail", "storm"},
+	"lightning":       {"Thunder", "storm"},
+	"lightning-rainy": {"Storms", "storm"},
+	"partlycloudy":    {"Partly cloudy", "partly"},
+	"pouring":         {"Heavy rain", "rain"},
+	"rainy":           {"Rain", "rain"},
+	"snowy":           {"Snow", "snow"},
+	"snowy-rainy":     {"Sleet", "snow"},
+	"sunny":           {"Sunny", "sun"},
+	"windy":           {"Windy", "wind"},
+	"windy-variant":   {"Windy", "wind"},
+}
+
+func weather(w house.Weather) *Weather {
+	c, ok := conditions[w.Condition]
+	if !ok {
+		c = [2]string{"", "cloud"}
+	}
+
+	temps := "high " + degrees(w.High)
+	if w.HasLow {
+		temps += ", low " + degrees(w.Low)
+	}
+
+	return &Weather{Icon: c[1], Words: c[0], Temps: temps}
+}
+
+func degrees(f float64) string { return strconv.Itoa(int(math.Round(f))) + "°" }
+
+// compare is this month against last month by the same day, in words: a
+// difference within 2% is "about the same", so it doesn't flicker on noise
+// (docs/10's rating, the same rule).
+func compare(this, last float64) string {
+	if last <= 0 {
+		return ""
+	}
+
+	pct := (this - last) / last * 100
+	switch {
+	case math.Abs(pct) < 2:
+		return "About the same as last month so far"
+	case pct < 0:
+		return fmt.Sprintf("%d%% less than last month so far", int(math.Round(-pct)))
+	default:
+		return fmt.Sprintf("%d%% more than last month so far", int(math.Round(pct)))
+	}
+}
+
+// thousands is a whole number with commas: 2870.4 is "2,870".
+func thousands(f float64) string {
+	n := int64(math.Round(f))
+	s := strconv.FormatInt(max(n, -n), 10)
+
+	var out []byte
+	for i, c := range []byte(s) {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			out = append(out, ',')
+		}
+		out = append(out, c)
+	}
+
+	if n < 0 {
+		return "-" + string(out)
+	}
+	return string(out)
+}
+
+// asOf is how old a value is, in a kitchen's words: "As of 9:15 this
+// morning", "As of yesterday, 4:30", "As of 3 December".
+func asOf(t, now time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+
+	day := func(x time.Time) time.Time { y, m, d := x.Date(); return time.Date(y, m, d, 0, 0, 0, 0, x.Location()) }
+	today := day(now)
+
+	switch day(t) {
+	case today:
+		part := "this morning"
+		switch {
+		case t.Hour() >= 17:
+			part = "this evening"
+		case t.Hour() >= 12:
+			part = "this afternoon"
+		}
+		return "As of " + t.Format("3:04") + " " + part
+	case today.AddDate(0, 0, -1):
+		return "As of yesterday, " + t.Format("3:04")
+	default:
+		return "As of " + t.Format("2 January")
+	}
 }
 
 // clock is the time and the date as Home shows them, in the same words as

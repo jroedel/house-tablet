@@ -1,0 +1,626 @@
+// Package house is the house as Home Assistant reports it, for the
+// screens: the connection's state, every entity's current state, the
+// weather, and the month so far of the measures doc 10 keeps (water, the
+// heating's run hours).
+//
+// It stays connected by itself: a dropped connection is redialled with a
+// growing wait, a refused token much more slowly (it won't fix itself), and
+// whatever was last known stays, with the time it was known, so a screen
+// can show it faded with its age rather than blank or, worse, as current
+// (docs/05, "When Home Assistant can't be reached").
+//
+// Which entities mean what comes from the house's own description, the
+// "house" setting put on the tablet at provisioning (docs/11), never from
+// the code: this repository is public and holds no entity of the real
+// house.
+package house
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"sync"
+	"time"
+
+	"github.com/jroedel/house-tablet/foundation/hass"
+)
+
+// Config is the house's description, the "house" setting's JSON. Every
+// field may be missing: what isn't named isn't shown.
+type Config struct {
+	// Weather is the forecast's weather entity, weather.<name>.
+	Weather string `json:"weather"`
+
+	Water struct {
+		// Meter is the water meter's statistic id: the city meter, whole
+		// house, irrigation included.
+		Meter string `json:"meter"`
+
+		// Irrigation is the irrigation's own flow statistic, for indoor =
+		// meter - irrigation (docs/10).
+		Irrigation string `json:"irrigation"`
+
+		// DollarsPerGallon is the published rate, for "about $31"
+		// (docs/10, open question 3).
+		DollarsPerGallon float64 `json:"dollars_per_gallon"`
+	} `json:"water"`
+
+	// Heating is the statistic ids of the heating's run time, in hours,
+	// one per system, as counters that only rise (docs/10).
+	Heating []string `json:"heating"`
+}
+
+// ParseConfig reads the "house" setting. Empty is an empty house, not an
+// error: a tablet not yet provisioned.
+func ParseConfig(s string) (Config, error) {
+	var c Config
+	if s == "" {
+		return c, nil
+	}
+	if err := json.Unmarshal([]byte(s), &c); err != nil {
+		return c, fmt.Errorf("the house setting: %w", err)
+	}
+	return c, nil
+}
+
+// Status is the connection's state.
+type Status int
+
+const (
+	NotConfigured Status = iota // no address or token on the tablet yet
+	Connecting                  // the first try, not yet answered
+	Connected
+	Unreachable // the network, or Home Assistant down
+	Refused     // the token: wrong, revoked, its user removed
+)
+
+// Entity is one entity's state.
+type Entity struct {
+	State      string
+	Attributes map[string]any
+	Changed    time.Time
+}
+
+// Weather is today's forecast.
+type Weather struct {
+	Known     bool
+	Condition string // Home Assistant's word: sunny, partlycloudy, rainy...
+	High      float64
+	Low       float64
+	HasLow    bool
+	Unit      string // °F or °C, from the weather entity
+	AsOf      time.Time
+}
+
+// Month is a measure's month so far, against last month by the same point.
+type Month struct {
+	Known        bool
+	Value        float64
+	LastMonth    float64
+	HasLastMonth bool
+	AsOf         time.Time
+}
+
+// Snapshot is everything the screens read, at one moment.
+type Snapshot struct {
+	Status  Status
+	Since   time.Time // when Status began
+	Weather Weather
+	Water   Month // gallons, the whole meter
+	Heating Month // hours, every system together
+}
+
+// Settings is what New needs.
+type Settings struct {
+	URL, Token string
+	Config     Config
+	Log        *slog.Logger
+	Location   *time.Location
+	Now        func() time.Time
+
+	// RetryMin and RetryMax bound the wait between tries after a dropped
+	// connection; RetryRefused is the wait after a refused token. Zero
+	// means the defaults: 2 s, 1 min, 5 min.
+	RetryMin, RetryMax, RetryRefused time.Duration
+
+	// StatsEvery is how often the month's measures are read again; zero
+	// is 15 minutes. The water meter reports a few times a day (docs/10).
+	StatsEvery time.Duration
+}
+
+// House holds the house's state and keeps it current.
+type House struct {
+	set Settings
+
+	mu        sync.Mutex
+	status    Status
+	since     time.Time
+	entities  map[string]Entity
+	weather   Weather
+	water     Month
+	heating   Month
+	conn      *hass.Conn
+	listeners map[chan struct{}]struct{}
+}
+
+// New makes a House; Run connects it.
+func New(set Settings) *House {
+	if set.Log == nil {
+		set.Log = slog.New(slog.DiscardHandler)
+	}
+	if set.Location == nil {
+		set.Location = time.Local
+	}
+	if set.Now == nil {
+		set.Now = time.Now
+	}
+	if set.RetryMin == 0 {
+		set.RetryMin = 2 * time.Second
+	}
+	if set.RetryMax == 0 {
+		set.RetryMax = time.Minute
+	}
+	if set.RetryRefused == 0 {
+		set.RetryRefused = 5 * time.Minute
+	}
+	if set.StatsEvery == 0 {
+		set.StatsEvery = 15 * time.Minute
+	}
+
+	h := &House{
+		set:       set,
+		entities:  map[string]Entity{},
+		listeners: map[chan struct{}]struct{}{},
+		since:     set.Now(),
+	}
+	if set.URL != "" && set.Token != "" {
+		h.status = Connecting
+	}
+
+	return h
+}
+
+// Run keeps the house connected until ctx ends.
+func (h *House) Run(ctx context.Context) {
+	if h.set.URL == "" || h.set.Token == "" {
+		<-ctx.Done()
+		return
+	}
+
+	wait := h.set.RetryMin
+	for ctx.Err() == nil {
+		conn, err := hass.Dial(ctx, h.set.URL, h.set.Token)
+
+		switch {
+		case err == nil:
+			wait = h.set.RetryMin
+			h.set.Log.Info("home assistant: connected", "version", conn.Version)
+			h.setConn(conn)
+			h.setStatus(Connected)
+
+			err = h.session(ctx, conn)
+			conn.Close()
+			h.setConn(nil)
+			if ctx.Err() != nil {
+				return
+			}
+			h.set.Log.Warn("home assistant: connection ended", "err", err)
+			h.setStatus(Unreachable)
+
+		case errors.Is(err, hass.ErrAuth):
+			h.set.Log.Error("home assistant: the token was refused")
+			h.setStatus(Refused)
+			sleep(ctx, h.set.RetryRefused)
+			continue
+
+		default:
+			h.set.Log.Warn("home assistant: can't reach it", "err", err, "retry_in", wait)
+			h.setStatus(Unreachable)
+		}
+
+		sleep(ctx, wait)
+		wait = min(wait*2, h.set.RetryMax)
+	}
+}
+
+// session reads one connection until it ends.
+func (h *House) session(ctx context.Context, conn *hass.Conn) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	entities, err := conn.Subscribe(ctx, map[string]any{"type": "subscribe_entities"})
+	if err != nil {
+		return fmt.Errorf("subscribing to the entities: %w", err)
+	}
+
+	var forecast <-chan json.RawMessage
+	if w := h.set.Config.Weather; w != "" {
+		forecast, err = conn.Subscribe(ctx, map[string]any{"type": "weather/subscribe_forecast", "entity_id": w, "forecast_type": "daily"})
+		if err != nil {
+			// The weather is one line on Home; without it the rest still works.
+			h.set.Log.Warn("home assistant: no forecast", "entity", w, "err", err)
+			forecast = nil
+		}
+	}
+
+	h.readStats(ctx, conn)
+	tick := time.NewTicker(h.set.StatsEvery)
+	defer tick.Stop()
+
+	for {
+		select {
+		case raw, ok := <-entities:
+			if !ok {
+				return conn.Err()
+			}
+			h.applyEntities(raw)
+
+		case raw, ok := <-forecast:
+			if !ok {
+				forecast = nil
+				continue
+			}
+			h.applyForecast(raw)
+
+		case <-tick.C:
+			h.readStats(ctx, conn)
+
+		case <-conn.Done():
+			return conn.Err()
+
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+}
+
+// Snapshot is the house now.
+func (h *House) Snapshot() Snapshot {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	// The unit is read now, not when the forecast came: the forecast and
+	// the weather entity arrive on two subscriptions in either order, and a
+	// forecast that came first would otherwise keep no unit until the next.
+	w := h.weather
+	if e, ok := h.entities[h.set.Config.Weather]; ok && w.Known {
+		w.Unit, _ = e.Attributes["temperature_unit"].(string)
+	}
+
+	return Snapshot{Status: h.status, Since: h.since, Weather: w, Water: h.water, Heating: h.heating}
+}
+
+// Entity is one entity's last known state.
+func (h *House) Entity(id string) (Entity, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	e, ok := h.entities[id]
+	return e, ok
+}
+
+// Entities is every entity's last known state, for a caller that looks for
+// a pattern (the maintenance board's tasks, the alerts).
+func (h *House) Entities() map[string]Entity {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return maps.Clone(h.entities)
+}
+
+// Command sends a command on the current connection: the way a Done is
+// recorded, and a to-do list read. It fails at once when not connected.
+func (h *House) Command(ctx context.Context, cmd map[string]any) (json.RawMessage, error) {
+	h.mu.Lock()
+	conn := h.conn
+	h.mu.Unlock()
+
+	if conn == nil {
+		return nil, ErrNotConnected
+	}
+	return conn.Command(ctx, cmd)
+}
+
+// ErrNotConnected is a command asked for while Home Assistant isn't
+// connected.
+var ErrNotConnected = errors.New("not connected to home assistant")
+
+// Changes returns a channel that receives whenever anything in the house
+// changes (at most one waiting at a time: a reader that falls behind sees
+// one change, then reads the house as it is), and a function to stop.
+func (h *House) Changes() (<-chan struct{}, func()) {
+	ch := make(chan struct{}, 1)
+
+	h.mu.Lock()
+	h.listeners[ch] = struct{}{}
+	h.mu.Unlock()
+
+	return ch, func() {
+		h.mu.Lock()
+		delete(h.listeners, ch)
+		h.mu.Unlock()
+	}
+}
+
+// changed tells every listener. Called with h.mu held.
+func (h *House) changed() {
+	for ch := range h.listeners {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func (h *House) setStatus(s Status) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if h.status != s {
+		h.status = s
+		h.since = h.set.Now()
+		h.changed()
+	}
+}
+
+func (h *House) setConn(c *hass.Conn) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.conn = c
+}
+
+// compressedState is an entity as subscribe_entities sends it.
+type compressedState struct {
+	S  *string        `json:"s"`
+	A  map[string]any `json:"a"`
+	LC float64        `json:"lc"`
+	LU float64        `json:"lu"`
+}
+
+// applyEntities takes one subscribe_entities event: "a" adds or replaces
+// whole entities, "c" changes them ("+" what is new, "-" the attributes
+// removed), "r" removes them.
+func (h *House) applyEntities(raw json.RawMessage) {
+	var ev struct {
+		A map[string]compressedState `json:"a"`
+		C map[string]struct {
+			Plus  *compressedState `json:"+"`
+			Minus *struct {
+				A []string `json:"a"`
+			} `json:"-"`
+		} `json:"c"`
+		R []string `json:"r"`
+	}
+	if err := json.Unmarshal(raw, &ev); err != nil {
+		h.set.Log.Warn("home assistant: an entities event that doesn't parse", "err", err)
+		return
+	}
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	for id, st := range ev.A {
+		e := Entity{Attributes: st.A, Changed: stamp(st.LC, st.LU)}
+		if st.S != nil {
+			e.State = *st.S
+		}
+		if e.Attributes == nil {
+			e.Attributes = map[string]any{}
+		}
+		h.entities[id] = e
+	}
+
+	for id, ch := range ev.C {
+		e, ok := h.entities[id]
+		if !ok {
+			e = Entity{Attributes: map[string]any{}}
+		}
+
+		// Copied before changing: Entities hands out the maps.
+		attrs := maps.Clone(e.Attributes)
+		if attrs == nil {
+			attrs = map[string]any{}
+		}
+
+		if p := ch.Plus; p != nil {
+			if p.S != nil {
+				e.State = *p.S
+			}
+			maps.Copy(attrs, p.A)
+			if t := stamp(p.LC, p.LU); !t.IsZero() {
+				e.Changed = t
+			}
+		}
+		if m := ch.Minus; m != nil {
+			for _, k := range m.A {
+				delete(attrs, k)
+			}
+		}
+
+		e.Attributes = attrs
+		h.entities[id] = e
+	}
+
+	for _, id := range ev.R {
+		delete(h.entities, id)
+	}
+
+	h.changed()
+}
+
+// stamp is a compressed state's time: last changed, or else last updated,
+// in seconds since 1970 as a float.
+func stamp(lc, lu float64) time.Time {
+	s := lc
+	if s == 0 {
+		s = lu
+	}
+	if s == 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(int64(s * 1000))
+}
+
+// applyForecast takes one weather/subscribe_forecast event and keeps
+// today's day: the entry dated today in the tablet's zone, or else the
+// first.
+func (h *House) applyForecast(raw json.RawMessage) {
+	var ev struct {
+		Forecast []struct {
+			Datetime    string   `json:"datetime"`
+			Condition   string   `json:"condition"`
+			Temperature *float64 `json:"temperature"`
+			TempLow     *float64 `json:"templow"`
+		} `json:"forecast"`
+	}
+	if err := json.Unmarshal(raw, &ev); err != nil || len(ev.Forecast) == 0 {
+		return
+	}
+
+	now := h.set.Now().In(h.set.Location)
+	day := ev.Forecast[0]
+	for _, f := range ev.Forecast {
+		if t, err := time.Parse(time.RFC3339, f.Datetime); err == nil && sameDay(t.In(h.set.Location), now) {
+			day = f
+			break
+		}
+	}
+	if day.Temperature == nil {
+		return
+	}
+
+	w := Weather{Known: true, Condition: day.Condition, High: *day.Temperature, AsOf: h.set.Now()}
+	if day.TempLow != nil {
+		w.Low, w.HasLow = *day.TempLow, true
+	}
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.weather = w
+	h.changed()
+}
+
+func sameDay(a, b time.Time) bool {
+	ay, am, ad := a.Date()
+	by, bm, bd := b.Date()
+	return ay == by && am == bm && ad == bd
+}
+
+// readStats reads the month so far of water and heating, and last month's
+// to the same point. A failure keeps what was known before.
+func (h *House) readStats(ctx context.Context, conn *hass.Conn) {
+	now := h.set.Now().In(h.set.Location)
+	thisStart, lastStart, lastEnd := monthWindows(now)
+
+	read := func(ids []string) (Month, error) {
+		var m Month
+		if len(ids) == 0 {
+			return m, nil
+		}
+
+		v, err := sumChange(ctx, conn, ids, thisStart, now)
+		if err != nil {
+			return m, err
+		}
+		m = Month{Known: true, Value: v, AsOf: h.set.Now()}
+
+		if last, err := sumChange(ctx, conn, ids, lastStart, lastEnd); err == nil {
+			m.LastMonth, m.HasLastMonth = last, true
+		}
+		return m, nil
+	}
+
+	var water []string
+	if id := h.set.Config.Water.Meter; id != "" {
+		water = []string{id}
+	}
+
+	w, werr := read(water)
+	ht, herr := read(h.set.Config.Heating)
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if werr != nil {
+		h.set.Log.Warn("home assistant: water statistics", "err", werr)
+	} else if w.Known {
+		h.water = w
+	}
+	if herr != nil {
+		h.set.Log.Warn("home assistant: heating statistics", "err", herr)
+	} else if ht.Known {
+		h.heating = ht
+	}
+	h.changed()
+}
+
+// monthWindows is the start of this month, and last month from its start to
+// the same day and time (clamped to its last day: 31 March compares with
+// 28 February's end).
+func monthWindows(now time.Time) (thisStart, lastStart, lastEnd time.Time) {
+	y, m, d := now.Date()
+	loc := now.Location()
+
+	thisStart = time.Date(y, m, 1, 0, 0, 0, 0, loc)
+	lastStart = thisStart.AddDate(0, -1, 0)
+
+	daysInLast := thisStart.AddDate(0, 0, -1).Day()
+	ld := min(d, daysInLast)
+	lastEnd = time.Date(lastStart.Year(), lastStart.Month(), ld, now.Hour(), now.Minute(), now.Second(), 0, loc)
+	if d > daysInLast {
+		lastEnd = thisStart
+	}
+
+	return thisStart, lastStart, lastEnd
+}
+
+// sumChange is the total change of the statistics ids between start and
+// end, hour by hour, in gallons and hours (Home Assistant converts).
+func sumChange(ctx context.Context, conn *hass.Conn, ids []string, start, end time.Time) (float64, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	raw, err := conn.Command(ctx, map[string]any{
+		"type":          "recorder/statistics_during_period",
+		"start_time":    start.UTC().Format(time.RFC3339),
+		"end_time":      end.UTC().Format(time.RFC3339),
+		"statistic_ids": ids,
+		"period":        "hour",
+		"types":         []string{"change"},
+		"units":         map[string]string{"volume": "gal", "duration": "h"},
+	})
+	if err != nil {
+		return 0, err
+	}
+
+	var rows map[string][]struct {
+		Change *float64 `json:"change"`
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return 0, err
+	}
+
+	var total float64
+	for _, rs := range rows {
+		for _, r := range rs {
+			if r.Change != nil {
+				total += *r.Change
+			}
+		}
+	}
+	return total, nil
+}
+
+func sleep(ctx context.Context, d time.Duration) {
+	t := time.NewTimer(d)
+	defer t.Stop()
+
+	select {
+	case <-t.C:
+	case <-ctx.Done():
+	}
+}

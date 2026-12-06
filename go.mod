@@ -14,6 +14,8 @@ tool (
 	golang.org/x/vuln/cmd/govulncheck
 )
 
+require github.com/coder/websocket v1.8.15
+
 require (
 	golang.org/x/mobile v0.0.0-20261202152028-1141fba19917 // indirect
 	golang.org/x/mod v0.43.0 // indirect

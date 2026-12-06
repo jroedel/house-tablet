@@ -6,7 +6,9 @@ import (
 	"net/http/cookiejar"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jroedel/house-tablet/foundation/hass/hasstest"
 	"github.com/jroedel/house-tablet/mobile"
 )
 
@@ -99,5 +101,52 @@ func TestABadTimeZoneFailsToStart(t *testing.T) {
 	if _, err := mobile.Start(&mobile.Options{TimeZone: "Kitchen/Wall"}); err == nil {
 		mobile.Stop()
 		t.Fatal("started with a time zone that doesn't exist")
+	}
+}
+
+// TestConnectedToHomeAssistant is the shell's path with Home Assistant's
+// address, a token and a house: the core connects by itself, and Home says
+// so, with the water read.
+func TestConnectedToHomeAssistant(t *testing.T) {
+	fake := hasstest.New("tablet-token")
+	defer fake.Close()
+	fake.SetStatistics("sensor.example_water_meter", []map[string]any{
+		{"start": float64(time.Now().Add(-2 * time.Hour).UnixMilli()), "change": 123.0},
+	})
+
+	s, err := mobile.Start(&mobile.Options{
+		Version: "v0.0.0-test", TimeZone: "America/Chicago",
+		HassURL: fake.URL, HassToken: "tablet-token",
+		House: `{"water": {"meter": "sensor.example_water_meter"}}`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(mobile.Stop)
+
+	jar, _ := cookiejar.New(nil)
+	client := http.Client{Jar: jar}
+	if resp, err := client.Get(s.OpenURL()); err != nil {
+		t.Fatal(err)
+	} else {
+		resp.Body.Close()
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		resp, err := client.Get(s.Origin() + "/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+
+		if strings.Contains(string(body), "Connected") && strings.Contains(string(body), "123") {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("Home never said Connected with the water read:\n%s", body)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }

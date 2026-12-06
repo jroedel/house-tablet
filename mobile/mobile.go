@@ -38,6 +38,7 @@ import (
 	"github.com/jroedel/house-tablet/app/sdk/mid"
 	"github.com/jroedel/house-tablet/app/sdk/muxer"
 	"github.com/jroedel/house-tablet/app/sdk/page"
+	"github.com/jroedel/house-tablet/business/sdk/house"
 	"github.com/jroedel/house-tablet/foundation/logger"
 	"github.com/jroedel/house-tablet/foundation/web"
 )
@@ -148,6 +149,17 @@ func Start(o *Options) (*Session, error) {
 		return nil, fmt.Errorf("listening on 127.0.0.1: %w", err)
 	}
 
+	// The house: a bad "house" setting is logged and treated as empty
+	// rather than failing the start, so the wall shows the time and says
+	// what it can, instead of the fallback screen. The shell checks it is
+	// JSON as it arrives (Config.kt), so this is a JSON object of the wrong
+	// shape, at worst.
+	hcfg, err := house.ParseConfig(o.House)
+	if err != nil {
+		log.Warn("the house setting can't be read; showing none", "err", err)
+	}
+	home := house.New(house.Settings{URL: o.HassURL, Token: o.HassToken, Config: hcfg, Log: log, Location: loc})
+
 	port := ln.Addr().(*net.TCPAddr).Port
 	portText := strconv.Itoa(port)
 	sessions := mid.New()
@@ -165,6 +177,7 @@ func Start(o *Options) (*Session, error) {
 		Sessions: sessions,
 		Render:   render,
 		Location: loc,
+		House:    home,
 	})
 	if err != nil {
 		ln.Close()
@@ -173,6 +186,9 @@ func Start(o *Options) (*Session, error) {
 
 	ctx, stop := context.WithCancel(context.Background())
 	c := &core{port: port, sessions: sessions, stop: stop, done: make(chan struct{})}
+
+	// Connected for as long as the core runs; Stop ends it with the rest.
+	go home.Run(ctx)
 
 	go func() {
 		defer close(c.done)

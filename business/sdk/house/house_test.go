@@ -1,0 +1,221 @@
+package house_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/jroedel/house-tablet/business/sdk/house"
+	"github.com/jroedel/house-tablet/foundation/hass/hasstest"
+)
+
+// Invented throughout: no entity of the real house (CLAUDE.md).
+const (
+	weather = "weather.example_home"
+	meter   = "sensor.example_water_meter"
+	heat    = "sensor.example_heating_hours"
+)
+
+var chicago, _ = time.LoadLocation("America/Chicago")
+
+func config() house.Config {
+	var c house.Config
+	c.Weather = weather
+	c.Water.Meter = meter
+	c.Heating = []string{heat}
+	return c
+}
+
+func start(t *testing.T, fake *hasstest.Server, token string, now time.Time) *house.House {
+	t.Helper()
+
+	h := house.New(house.Settings{
+		URL: fake.URL, Token: token, Config: config(), Location: chicago,
+		Now:      func() time.Time { return now },
+		RetryMin: 20 * time.Millisecond, RetryMax: 50 * time.Millisecond, RetryRefused: 50 * time.Millisecond,
+	})
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { h.Run(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+
+	return h
+}
+
+// eventually waits for ok, reading the house as it changes.
+func eventually(t *testing.T, h *house.House, what string, ok func(house.Snapshot) bool) {
+	t.Helper()
+
+	deadline := time.After(5 * time.Second)
+	for !ok(h.Snapshot()) {
+		select {
+		case <-deadline:
+			t.Fatalf("%s: never; last %+v", what, h.Snapshot())
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+}
+
+func TestNotConfigured(t *testing.T) {
+	h := house.New(house.Settings{})
+	if s := h.Snapshot().Status; s != house.NotConfigured {
+		t.Errorf("no address or token: %v; want NotConfigured", s)
+	}
+}
+
+func TestConnectsAndFollowsEntities(t *testing.T) {
+	fake := hasstest.New("t")
+	defer fake.Close()
+	fake.SetState("sensor.example_washer_clean", "ok", map[string]any{"friendly_name": "Washer clean"})
+
+	h := start(t, fake, "t", time.Now())
+	eventually(t, h, "connected", func(s house.Snapshot) bool { return s.Status == house.Connected })
+
+	changes, stop := h.Changes()
+	defer stop()
+
+	waitEntity := func(id, want string) {
+		t.Helper()
+		deadline := time.After(5 * time.Second)
+		for {
+			e, ok := h.Entity(id)
+			if (want == "" && !ok) || (ok && e.State == want) {
+				return
+			}
+			select {
+			case <-changes:
+			case <-deadline:
+				t.Fatalf("%s never became %q (now %q, %v)", id, want, e.State, ok)
+			}
+		}
+	}
+
+	waitEntity("sensor.example_washer_clean", "ok")
+	fake.SetState("sensor.example_washer_clean", "overdue", map[string]any{"friendly_name": "Washer clean"})
+	waitEntity("sensor.example_washer_clean", "overdue")
+
+	if e, _ := h.Entity("sensor.example_washer_clean"); e.Attributes["friendly_name"] != "Washer clean" {
+		t.Errorf("attributes after a change: %v", e.Attributes)
+	}
+
+	fake.RemoveState("sensor.example_washer_clean")
+	waitEntity("sensor.example_washer_clean", "")
+}
+
+func TestRefusedToken(t *testing.T) {
+	fake := hasstest.New("right")
+	defer fake.Close()
+
+	h := start(t, fake, "wrong", time.Now())
+	eventually(t, h, "refused", func(s house.Snapshot) bool { return s.Status == house.Refused })
+}
+
+func TestReconnects(t *testing.T) {
+	fake := hasstest.New("t")
+	defer fake.Close()
+
+	h := start(t, fake, "t", time.Now())
+	eventually(t, h, "connected", func(s house.Snapshot) bool { return s.Status == house.Connected })
+
+	changes, stop := h.Changes()
+	defer stop()
+
+	fake.Drop()
+
+	// Unreachable for a moment, then connected again: watch for the drop
+	// through the changes, since the redial is quick.
+	sawDrop := false
+	deadline := time.After(5 * time.Second)
+	for !sawDrop || h.Snapshot().Status != house.Connected {
+		select {
+		case <-changes:
+			if h.Snapshot().Status == house.Unreachable {
+				sawDrop = true
+			}
+		case <-deadline:
+			t.Fatalf("after a drop: saw unreachable %v, now %v", sawDrop, h.Snapshot().Status)
+		}
+	}
+}
+
+func TestUnreachable(t *testing.T) {
+	fake := hasstest.New("t")
+	url := fake.URL
+	fake.Close()
+
+	h := house.New(house.Settings{URL: url, Token: "t", RetryMin: 20 * time.Millisecond})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go h.Run(ctx)
+
+	eventually(t, h, "unreachable", func(s house.Snapshot) bool { return s.Status == house.Unreachable })
+}
+
+func TestWeather(t *testing.T) {
+	fake := hasstest.New("t")
+	defer fake.Close()
+
+	now := time.Date(2026, 12, 5, 10, 42, 0, 0, chicago)
+	fake.SetState(weather, "partlycloudy", map[string]any{"temperature_unit": "°F"})
+	fake.SetForecast(weather, []map[string]any{
+		{"datetime": "2026-12-05T12:00:00-06:00", "condition": "partlycloudy", "temperature": 64.0, "templow": 41.0},
+		{"datetime": "2026-12-06T12:00:00-06:00", "condition": "rainy", "temperature": 55.0, "templow": 44.0},
+	})
+
+	h := start(t, fake, "t", now)
+	eventually(t, h, "the weather", func(s house.Snapshot) bool { return s.Weather.Known })
+
+	w := h.Snapshot().Weather
+	if w.Condition != "partlycloudy" || w.High != 64 || !w.HasLow || w.Low != 41 || w.Unit != "°F" {
+		t.Errorf("today's weather: %+v", w)
+	}
+}
+
+func TestMonthSoFar(t *testing.T) {
+	fake := hasstest.New("t")
+	defer fake.Close()
+
+	now := time.Date(2026, 12, 5, 10, 42, 0, 0, chicago)
+	hour := func(t time.Time, change float64) map[string]any {
+		return map[string]any{"start": float64(t.UnixMilli()), "end": float64(t.Add(time.Hour).UnixMilli()), "change": change}
+	}
+
+	// This month: 1,000 + 1,870. Last month: 2,000 by the 5th at 10:42,
+	// and 9,000 more after, which must not count.
+	fake.SetStatistics(meter, []map[string]any{
+		hour(time.Date(2026, 12, 1, 8, 0, 0, 0, chicago), 1000),
+		hour(time.Date(2026, 12, 4, 8, 0, 0, 0, chicago), 1870),
+		hour(time.Date(2026, 11, 2, 8, 0, 0, 0, chicago), 2000),
+		hour(time.Date(2026, 11, 20, 8, 0, 0, 0, chicago), 9000),
+	})
+	fake.SetStatistics(heat, []map[string]any{
+		hour(time.Date(2026, 12, 3, 6, 0, 0, 0, chicago), 14),
+	})
+
+	h := start(t, fake, "t", now)
+	eventually(t, h, "the month's water", func(s house.Snapshot) bool { return s.Water.Known && s.Heating.Known })
+
+	s := h.Snapshot()
+	if s.Water.Value != 2870 || !s.Water.HasLastMonth || s.Water.LastMonth != 2000 {
+		t.Errorf("water: %+v; want 2870 against 2000", s.Water)
+	}
+	if s.Heating.Value != 14 {
+		t.Errorf("heating: %+v; want 14 hours", s.Heating)
+	}
+}
+
+func TestParseConfig(t *testing.T) {
+	c, err := house.ParseConfig(`{"weather":"weather.x","water":{"meter":"sensor.m","dollars_per_gallon":0.011},"heating":["sensor.h"]}`)
+	if err != nil || c.Weather != "weather.x" || c.Water.Meter != "sensor.m" || c.Water.DollarsPerGallon != 0.011 || len(c.Heating) != 1 {
+		t.Errorf("ParseConfig = %+v, %v", c, err)
+	}
+
+	if c, err := house.ParseConfig(""); err != nil || c.Weather != "" {
+		t.Errorf("an empty house: %+v, %v", c, err)
+	}
+
+	if _, err := house.ParseConfig("{not json"); err == nil {
+		t.Error("a house that isn't JSON was taken")
+	}
+}

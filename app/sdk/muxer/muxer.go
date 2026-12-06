@@ -25,6 +25,9 @@
 //     program and not the WebView; it says the version and nothing else.
 //   - /open is how a session begins (app/domain/launchapp).
 //
+// Behind the session: Home, and /events, the stream that tells the page the
+// house has changed (app/sdk/live).
+//
 // Copied from reconcile-checks' muxer, less its routes.
 package muxer
 
@@ -36,8 +39,10 @@ import (
 	"github.com/jroedel/house-tablet/app/domain/homeapp"
 	"github.com/jroedel/house-tablet/app/domain/launchapp"
 	"github.com/jroedel/house-tablet/app/sdk/health"
+	"github.com/jroedel/house-tablet/app/sdk/live"
 	"github.com/jroedel/house-tablet/app/sdk/mid"
 	"github.com/jroedel/house-tablet/app/sdk/page"
+	"github.com/jroedel/house-tablet/business/sdk/house"
 	"github.com/jroedel/house-tablet/foundation/web"
 )
 
@@ -67,7 +72,24 @@ type Config struct {
 	// Location is the tablet's time zone, for Home's clock.
 	Location *time.Location
 	Now      func() time.Time
+
+	// House is the house as Home Assistant reports it (business/sdk/house);
+	// nil is a house not configured, which says so.
+	House House
 }
+
+// House is what the screens and the events stream read.
+type House interface {
+	Snapshot() house.Snapshot
+	Changes() (<-chan struct{}, func())
+}
+
+// noHouse is a house never configured: nothing in it, nothing changes.
+type noHouse struct{}
+
+func (noHouse) Snapshot() house.Snapshot { return house.Snapshot{Status: house.NotConfigured} }
+
+func (noHouse) Changes() (<-chan struct{}, func()) { return make(chan struct{}), func() {} }
 
 // New builds the handler.
 func New(cfg Config) (http.Handler, error) {
@@ -76,7 +98,11 @@ func New(cfg Config) (http.Handler, error) {
 		return nil, err
 	}
 
-	home, err := homeapp.New(homeapp.Config{Render: cfg.Render, Location: cfg.Location, Now: cfg.Now})
+	if cfg.House == nil {
+		cfg.House = noHouse{}
+	}
+
+	home, err := homeapp.New(homeapp.Config{Render: cfg.Render, House: cfg.House, Location: cfg.Location, Now: cfg.Now})
 	if err != nil {
 		return nil, err
 	}
@@ -85,6 +111,7 @@ func New(cfg Config) (http.Handler, error) {
 	// where it came from.
 	app := http.NewServeMux()
 	app.HandleFunc("GET /{$}", home.Home)
+	app.HandleFunc("GET /events", live.Handler(cfg.House.Changes))
 
 	// The open routes.
 	root := http.NewServeMux()
