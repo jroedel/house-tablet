@@ -75,6 +75,18 @@ manual p. 7), 140 px wide, about 25 mm on this screen: the manual's
 minimum, so no smaller. Not on the other screens, which are tapped into and left
 within a minute.
 
+**Home's left column is one line** (Jeff, 6 Dec 2026): the logo, the time,
+the date, the weather and the Maintenance button start at the same left
+edge, one above the other, with no stagger. Their boxes all start at 48
+px, but what the eye sees is the ink, so each is moved to its ink: the
+logo image by its 2.35 px of transparent margin, the weather icon by its
+1.6 px inset, and the time and the date by their first character's side
+bearing, measured in the page by the browser's `measureText`, since it
+changes with the character (a "1" in the time's Ubuntu Light starts 18 px
+in, a "9" 11 px). The Maintenance button's outline is the line. Measured
+on the mockups: every element within 0.8 px, one device pixel, for any
+time and day.
+
 ## For this platform
 
 HTML and CSS from the Go local web app, in an Android WebView, on a tablet

@@ -95,6 +95,12 @@ figcaption { font: 500 18px/1.4 "Ubuntu", sans-serif; color: #fff; max-width: 10
    anyone who has asked their device for less motion. */
 @keyframes beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 @media (prefers-reduced-motion: reduce) { .urgent .sign { animation: none; } }
+
+/* The column's left edge (Jeff, 6 Dec 2026): the logo image has 2.35px of
+   transparent margin, the weather icon 1.6px of inset; the texts are moved
+   by script, by their first character's side bearing. */
+.logo { margin-left: -2.35px; }
+.weather svg { margin-left: -1.6px; }
 </style>
 </head>
 <body class="gallery">
@@ -142,7 +148,7 @@ figcaption { font: 500 18px/1.4 "Ubuntu", sans-serif; color: #fff; max-width: 10
   <img class="mark" src="assets/isotype-mask.png" alt="">
   <img class="logo" src="assets/schoenstatt-fathers-horizontal-negative.png" alt="Schoenstatt Fathers">
   <a class="corner" href="mockups.html#alerts"><svg><use href="#g-ok"/></svg>All well</a>
-  <div class="clock"><p class="time">10:42</p><p class="date">Saturday, 5 December</p></div>
+  <div class="clock"><p class="time" data-ink>10:42</p><p class="date" data-ink>Saturday, 5 December</p></div>
   <div data-side></div>
   <nav class="ways"><a href="mockups.html#maintenance">Maintenance</a><a href="mockups.html#alerts">Alerts</a></nav>
 </section>
@@ -155,7 +161,7 @@ figcaption { font: 500 18px/1.4 "Ubuntu", sans-serif; color: #fff; max-width: 10
   <img class="mark sketch" src="assets/isotype-outline.png" alt="">
   <img class="logo" src="assets/schoenstatt-fathers-horizontal-negative.png" alt="Schoenstatt Fathers">
   <a class="corner" href="mockups.html#alerts"><svg><use href="#g-ok"/></svg>All well</a>
-  <div class="clock"><p class="time">10:42</p><p class="date">Saturday, 5 December</p></div>
+  <div class="clock"><p class="time" data-ink>10:42</p><p class="date" data-ink>Saturday, 5 December</p></div>
   <div data-side></div>
   <nav class="ways"><a href="mockups.html#maintenance">Maintenance</a><a href="mockups.html#alerts">Alerts</a></nav>
 </section>
@@ -168,7 +174,7 @@ figcaption { font: 500 18px/1.4 "Ubuntu", sans-serif; color: #fff; max-width: 10
   <img class="mark" src="assets/isotype-mask.png" alt="">
   <img class="logo" src="assets/schoenstatt-fathers-horizontal-negative.png" alt="Schoenstatt Fathers">
   <a class="corner attn" href="mockups.html#alerts"><svg><use href="#g-attn"/></svg>3 to see to</a>
-  <div class="clock"><p class="time">10:42</p><p class="date">Saturday, 5 December</p></div>
+  <div class="clock"><p class="time" data-ink>10:42</p><p class="date" data-ink>Saturday, 5 December</p></div>
   <div data-side></div>
   <nav class="ways"><a href="mockups.html#maintenance">Maintenance</a><a href="mockups.html#alerts">Alerts</a></nav>
 </section>
@@ -196,6 +202,22 @@ figcaption { font: 500 18px/1.4 "Ubuntu", sans-serif; color: #fff; max-width: 10
     slot.replaceWith(document.getElementById("side").content.cloneNode(true));
   if (location.search.includes("measure")) addEventListener("load", () => document.body.dataset.ratios =
     [...document.querySelectorAll("img.mark")].map(i => (i.getBoundingClientRect().width / i.getBoundingClientRect().height).toFixed(4)).join(","));
+  // One left edge for Home's column: logo, time, date, weather and the
+  // Maintenance button (Jeff, 6 Dec 2026). Their boxes all start at 48px,
+  // but a glyph's ink starts a little to the right of its box, by an amount
+  // that changes with the character: a "1" in Ubuntu Light at 168px starts
+  // 18px in, a "9" 11px. So each text is moved left by its first
+  // character's own side bearing, measured by the browser.
+  const inkCanvas = document.createElement("canvas").getContext("2d");
+  function alignInk(el) {
+    const text = el.textContent.trim();
+    if (!text) return;
+    const cs = getComputedStyle(el);
+    inkCanvas.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    el.style.marginLeft = `${inkCanvas.measureText(text[0]).actualBoundingBoxLeft}px`;
+  }
+  document.fonts.ready.then(() => document.querySelectorAll("[data-ink]").forEach(alignInk));
+
   const only = new URLSearchParams(location.search).get("only");
   if (only) { document.body.className = "only"; document.getElementById(only)?.classList.add("shown"); }
 </script>

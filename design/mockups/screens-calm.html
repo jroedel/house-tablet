@@ -222,6 +222,12 @@ svg.g { width: 36px; height: 36px; flex: none; }
                  font: 500 27px/70px "Ubuntu", sans-serif; }
 @keyframes beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 @media (prefers-reduced-motion: reduce) { .urgent-band svg { animation: none; } }
+
+/* The column's left edge (Jeff, 6 Dec 2026): the logo image has 2.35px of
+   transparent margin, the weather icon 1.6px of inset; the texts are moved
+   by script, by their first character's side bearing. */
+.logo { margin-left: -2.35px; }
+.weather svg { margin-left: -1.6px; }
 </style>
 </head>
 <body class="gallery">
@@ -297,8 +303,8 @@ svg.g { width: 36px; height: 36px; flex: none; }
   <img class="logo" src="assets/schoenstatt-fathers-horizontal-negative.png" alt="Schoenstatt Fathers">
   <a class="corner" href="#alerts"><svg><use href="#g-ok"/></svg>All well</a>
   <div class="clock">
-    <p class="time">10:42</p>
-    <p class="date">Saturday, 5 December</p>
+    <p class="time" data-ink>10:42</p>
+    <p class="date" data-ink>Saturday, 5 December</p>
     <p class="weather"><svg><use href="#g-sun-cloud"/></svg>Partly cloudy <span class="hl">high 64°, low 41°</span></p>
   </div>
   <div data-side></div>
@@ -314,8 +320,8 @@ svg.g { width: 36px; height: 36px; flex: none; }
   <img class="logo" src="assets/schoenstatt-fathers-horizontal-negative.png" alt="Schoenstatt Fathers">
   <a class="corner off" href="#alerts"><svg><use href="#g-unplugged"/></svg>Can't reach Home Assistant</a>
   <div class="clock">
-    <p class="time">10:42</p>
-    <p class="date">Saturday, 5 December</p>
+    <p class="time" data-ink>10:42</p>
+    <p class="date" data-ink>Saturday, 5 December</p>
     <p class="weather"><svg><use href="#g-sun-cloud"/></svg>Partly cloudy <span class="hl">high 64°, low 41°</span></p>
   </div>
   <div class="side">
@@ -621,6 +627,22 @@ svg.g { width: 36px; height: 36px; flex: none; }
     }
     plot.append(col);
   });
+
+  // One left edge for Home's column: logo, time, date, weather and the
+  // Maintenance button (Jeff, 6 Dec 2026). Their boxes all start at 48px,
+  // but a glyph's ink starts a little to the right of its box, by an amount
+  // that changes with the character: a "1" in Ubuntu Light at 168px starts
+  // 18px in, a "9" 11px. So each text is moved left by its first
+  // character's own side bearing, measured by the browser.
+  const inkCanvas = document.createElement("canvas").getContext("2d");
+  function alignInk(el) {
+    const text = el.textContent.trim();
+    if (!text) return;
+    const cs = getComputedStyle(el);
+    inkCanvas.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    el.style.marginLeft = `${inkCanvas.measureText(text[0]).actualBoundingBoxLeft}px`;
+  }
+  document.fonts.ready.then(() => document.querySelectorAll("[data-ink]").forEach(alignInk));
 
   const only = new URLSearchParams(location.search).get("only");
   if (only) { document.body.className = "only"; document.getElementById(only)?.classList.add("shown"); }
