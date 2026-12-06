@@ -191,5 +191,9 @@ The public GitHub repository, `main` protected, the signing key.
 2. Measure the real time once the pipeline runs. The first: #12 merged at
    23:11:23 Central on 5 Dec 2026 (05:11 UTC), v0.1.1 published at about
    23:16:45, five and a third minutes later; the tablet's check every five
-   minutes puts it on the wall within about eleven. On the tablet: to be
-   read from it.
+   minutes puts it on the wall within about eleven. On the tablet it
+   arrived at 00:01:29, fifty minutes after the merge, but only because the
+   tablet was off power and asleep (doc 04, "Provisioned"); it installed
+   four minutes after it woke. **Merge to release: 5⅓ minutes, measured.
+   Release to wall, awake: up to five more, by design; to measure again
+   with the tablet on the wall.**

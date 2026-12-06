@@ -89,3 +89,13 @@ is a release like any other.
    itself refuses an APK not signed by the installed app's key, so a second
    key would guard against nothing the first doesn't, and it would be one
    more secret for a person to keep and not lose.
+5. **The hours the screen is off: does the tablet sleep?** Found on the
+   first update over the air (doc 04, "Provisioned"): asleep, the
+   updater's timer stops, and so would the Go core's connection to Home
+   Assistant, which an Urgent alert at night needs, to wake the screen
+   (doc 05). **Proposed:** while on power, the shell holds a partial wake
+   lock, so the screen goes off at 8 p.m. but the tablet doesn't sleep:
+   updates keep arriving overnight, and an Urgent alert can turn the screen
+   on. It is on mains power, so the cost is a few watts at most; off power
+   it lets go, and sleeps as it did here. To build with the 8 p.m.
+   screen-off, which is a shell change.
