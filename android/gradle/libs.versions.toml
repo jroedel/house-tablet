@@ -1,0 +1,6 @@
+# The shell's build, pinned. Dependabot raises these (docs/13); a person merges.
+[versions]
+agp = "9.5.3"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

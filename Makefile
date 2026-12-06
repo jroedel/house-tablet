@@ -178,3 +178,16 @@ aar: bin/gomobile bin/gobind ## Bind the Go core (mobile/) into build/core.aar, 
 		-ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" \
 		-javapkg $(JAVA_PKG) -o $(AAR) ./mobile
 	@ls -l $(AAR)
+
+# The app: the Kotlin shell around the core (android/). A debug build, signed
+# with the debug key Android's build makes for itself on this machine: never
+# the release key (CLAUDE.md, section 6), and never one that could update the
+# tablet. One APK per kind of processor, in android/app/build/outputs/apk/debug/.
+.PHONY: apk
+apk: aar ## The app, as debug APKs for arm64 (the tablet) and x86_64 (the emulator)
+	cd android && ./gradlew --quiet assembleDebug
+	@ls -l android/app/build/outputs/apk/debug/*.apk
+
+.PHONY: android-lint
+android-lint: aar ## Android's lint on the shell; a warning fails it
+	cd android && ./gradlew --quiet lintDebug
