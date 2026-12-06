@@ -43,7 +43,22 @@ who asks for less motion), with what to check and one button, What to do.
 The first pass (`mockups.html`, Home's top third blue and the rest light,
 the three parts as columns) stood out too much for a wall that is passed
 all day. Its other screens (Alerts, Maintenance, Water and power) are read
-close up, after a tap, and stay as drawn there for now.
+close up, after a tap.
+
+**The screens behind Home, drawn again** (Jeff, 6 Dec 2026, "they look
+right"): `design/mockups/screens-calm.html`, with a PNG of each beside it
+(`calm-*.png`), supersede the first pass's. They draw what docs 05 to 10
+decided since: Home with the weather under the date; Home when Home
+Assistant can't be reached (the corner says so, the numbers fade with
+their age, no "All well"); Maintenance by room, worst first; Done as a
+question, "Done today?", with another date and Cancel; another date as the
+last week's days; the log, "What was done"; Alerts, to see to and cleared
+lately; Water and power, water first, with yesterday hour by hour,
+irrigation stacked on indoor use; Urgent over another screen, a red band
+at the top that pushes the screen down rather than covering it. Drawn on
+the neutral and on Shrine blue; **the neutral, as below, was chosen**
+(Jeff, 6 Dec 2026): these screens are read up close, where ink on the
+neutral is crispest, and the blue bar at the top ties them to Home.
 
 **The screens behind Home** use the brand's neutral (`#F2F2F2`) and its ink,
 as lists. No cards, no
