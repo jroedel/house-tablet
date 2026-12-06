@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Device Owner needs no listed policies for what this app does
+     (lock task, the kiosk's settings, installing its own updates). -->
+<device-admin>
+    <uses-policies />
+</device-admin>

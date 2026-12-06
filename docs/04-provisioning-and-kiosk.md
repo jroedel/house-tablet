@@ -92,6 +92,15 @@ them is step 1 of the proof.
      installing other apps from the tablet. Debugging features are
      deliberately **not** restricted: that restriction would also shut
      off USB debugging, the way back in.
+
+   **Built** (PR 3 of the plan, `android/.../Kiosk.kt`), applied at every
+   start. Two choices made there: lock task with no system features at
+   all, so not even the power menu (a restart is over adb, with Jeff's yes,
+   or by holding the power button down); and "no installing other apps" as
+   the unknown-sources restriction, not `DISALLOW_INSTALL_APPS`, which is
+   documented to stop a Device Owner installing too, and the app installs
+   its own updates. Also refused: adding a user, and safe mode, which would
+   start the tablet without the kiosk.
 7. Check from adb that it is as it should be: Device Owner set, lock task
    on, the version, the core healthy (read only).
 8. Check it **updates itself**: the first install is a real release, so

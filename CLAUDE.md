@@ -88,7 +88,8 @@ make vuln-check     # govulncheck. Needs the network.
 make go-check PKG=  # the after-editing-Go loop, on one package
 make run            # the Go core on this machine; prints the address to open at 1072 x 640
 make aar            # gomobile bind: the core as build/core.aar, for arm64 and x86_64
-make apk            # then the Gradle build: a debug APK signed with a throwaway key (PR 2)
+make apk            # then the Gradle build: debug APKs (arm64, x86_64) signed with the build's own debug key
+make android-lint   # Android lint on the shell; a warning fails it
 make update-e2e     # in an Android emulator: the previous APK updates itself to this one, as Device Owner (PR 3)
 ```
 

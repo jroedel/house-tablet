@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain HTTP to the Go core on 127.0.0.1 and nowhere else (docs/02): the
+     core speaks HTTP on loopback, and everything off the tablet is HTTPS with
+     the system's own certificate authorities, never a user-added one. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The kitchen tablet's app (docs/02, docs/04). Everything the kiosk is lives
+     here: the Device Owner's receiver, the one activity (the home screen and
+     the only thing ever on screen), and the receiver that starts it again
+     after a restart or an update. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The WebView reaches the Go core on 127.0.0.1, and the updater (PR 3)
+         reaches GitHub. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
+        android:networkSecurityConfig="@xml/network_security"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction"
+        android:supportsRtl="false"
+        android:enableOnBackInvokedCallback="true">
+
+        <!-- The only screen. MAIN/HOME makes it the home app, which the kiosk
+             also makes permanent (Kiosk.kt); landscape either way up, since
+             which way the tablet hangs is decided at the wall (docs/03).
+             Lint warns that Android 16 ignores a fixed orientation on large
+             screens. The tablet is on Android 13, where it is honoured, and
+             its natural orientation is portrait: without this, Home (laid out
+             for 1072 x 640, docs/06) would come up sideways. If the tablet is
+             ever on 16, the pages must lay out for portrait too. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:lockTaskMode="if_whitelisted"
+            android:screenOrientation="sensorLandscape"
+            tools:ignore="DiscouragedApi"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- The Device Owner (docs/04): dpm set-device-owner names this. -->
+        <receiver
+            android:name=".Admin"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Started again after a restart, and after the app updates itself:
+             the Device Owner proof found Android leaves it stopped after an
+             update, with the kiosk unpinned (docs/12, "After"). -->
+        <receiver
+            android:name=".Restart"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

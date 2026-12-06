@@ -9,3 +9,7 @@ dist/
 build/
 *.apk
 *.aar
+# Gradle's own working files, and the SDK path Android Studio writes.
+.gradle/
+.kotlin/
+local.properties

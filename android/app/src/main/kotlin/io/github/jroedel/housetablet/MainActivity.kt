@@ -1,0 +1,223 @@
+package io.github.jroedel.housetablet
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.ActivityManager
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.TextView
+import android.window.OnBackInvokedDispatcher
+import io.github.jroedel.housetablet.core.mobile.Mobile
+import io.github.jroedel.housetablet.core.mobile.Options
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.util.TimeZone
+
+/**
+ * The only screen: the Go core's pages in a full-screen WebView
+ * (docs/02-architecture.md).
+ *
+ * It starts the core (mobile.Start), opens the WebView at the launch address
+ * the core hands back, and keeps the WebView on the core's own
+ * http://127.0.0.1:{port} and nowhere else. If the core won't start, or its
+ * page won't load, it shows the plain fallback screen instead: the updater
+ * (a later PR) keeps looking for the release that fixes it.
+ */
+class MainActivity : Activity() {
+    private var web: WebView? = null
+    private var port = -1
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        Kiosk.apply(this)
+
+        // Back does nothing: there is nowhere to go back to. (Registered,
+        // with enableOnBackInvokedCallback in the manifest, because on
+        // Android 13 that is the only back handling that is not deprecated.)
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {}
+
+        window.decorView.setBackgroundColor(SHRINE_BLUE)
+        startCore()
+    }
+
+    // The kiosk can't be stopped from adb (Android brings the home app
+    // straight back), so the debug switch also reaches a running screen.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_FAIL, false)) fallback("told to fail, for testing")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        fullScreen()
+        pin()
+    }
+
+    override fun onDestroy() {
+        // The core is the process's, not this activity's: a new activity
+        // (Android may recreate this one) asks it for a fresh token.
+        web?.destroy()
+        web = null
+        super.onDestroy()
+    }
+
+    /** Lock task, once Device Owner allows it (Kiosk.apply). */
+    private fun pin() {
+        if (!Kiosk.isOwner(this)) return
+        if (getSystemService(ActivityManager::class.java).lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE) {
+            startLockTask()
+        }
+    }
+
+    private fun fullScreen() {
+        window.insetsController?.apply {
+            hide(WindowInsets.Type.systemBars())
+            systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    /**
+     * Starts the core off the main thread (it binds a socket and parses its
+     * templates), then shows its page, or the fallback.
+     */
+    private fun startCore() {
+        // A debug build can be told to fail, so the fallback screen can be
+        // seen without breaking the core: `am start ... --ez fail true`.
+        if (BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_FAIL, false)) {
+            fallback("told to fail, for testing")
+            return
+        }
+
+        val options = Options().apply {
+            configDir = File(filesDir, "config").apply { mkdirs() }.path
+            dataDir = File(filesDir, "core").apply { mkdirs() }.path
+            version = BuildConfig.VERSION_NAME
+            timeZone = TimeZone.getDefault().id
+        }
+
+        Thread {
+            val started = runCatching {
+                val session = Mobile.start(options)
+                check(Mobile.healthy()) { "the core started but does not answer" }
+                session
+            }
+
+            runOnUiThread {
+                started.fold(
+                    onSuccess = { show(it.port().toInt(), it.openURL()) },
+                    onFailure = { fallback("the core did not start: $it") },
+                )
+            }
+        }.start()
+    }
+
+    // JavaScript is the page's own: one ES module served by the core on
+    // 127.0.0.1, which keeps the clock (and, later, the screens) current. The
+    // WebView reaches nothing else (ours(), below, and the core's
+    // Content-Security-Policy), so there is no other script it could run.
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun show(port: Int, openURL: String) {
+        if (isFinishing || isDestroyed) return
+        this.port = port
+
+        val w = WebView(this)
+        w.settings.apply {
+            javaScriptEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            domStorageEnabled = false
+            setSupportZoom(false)
+            builtInZoomControls = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            // Safe Browsing checks addresses with Google; this WebView only
+            // ever loads 127.0.0.1.
+            safeBrowsingEnabled = false
+        }
+
+        // A long press is the way out of the kiosk (docs/04, a later PR), not
+        // a text-selection menu.
+        w.isLongClickable = false
+        w.setOnLongClickListener { true }
+        w.isHapticFeedbackEnabled = false
+        w.overScrollMode = View.OVER_SCROLL_NEVER
+        w.setBackgroundColor(SHRINE_BLUE)
+
+        w.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val ok = ours(request.url)
+                if (!ok) Log.w(TAG, "refused to navigate off the core: ${request.url.host}")
+                return !ok
+            }
+
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                if (ours(request.url)) return null
+                Log.w(TAG, "refused a request off the core: ${request.url.host}")
+                return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) fallback("the page did not load: ${error.description}")
+            }
+
+            // The WebView's renderer died (it does, under memory pressure):
+            // a new WebView, with a fresh token from the core still running.
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Log.w(TAG, "the WebView's renderer stopped; starting it again")
+                web?.destroy()
+                web = null
+                startCore()
+                return true
+            }
+        }
+
+        web?.destroy()
+        web = w
+        setContentView(w)
+        w.loadUrl(openURL)
+    }
+
+    /** Only the core's own address: http, 127.0.0.1, its port. */
+    private fun ours(url: Uri): Boolean = url.scheme == "http" && url.host == "127.0.0.1" && url.port == port
+
+    /** The plain screen for when the core can't be shown (docs/02). */
+    private fun fallback(why: String) {
+        Log.e(TAG, "fallback screen: $why")
+        if (isFinishing || isDestroyed) return
+
+        web?.destroy()
+        web = null
+
+        setContentView(
+            TextView(this).apply {
+                text = getString(R.string.fallback)
+                textSize = 40f
+                setTextColor(Color.WHITE)
+                setBackgroundColor(SHRINE_BLUE)
+                gravity = Gravity.CENTER
+            },
+        )
+    }
+
+    companion object {
+        private const val TAG = "HouseShell"
+        private const val EXTRA_FAIL = "fail"
+
+        /** The brand's Shrine blue (docs/06): no white flash before the page. */
+        private val SHRINE_BLUE = Color.rgb(0x29, 0x38, 0x96)
+    }
+}

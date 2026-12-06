@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">House</string>
+    <!-- The fallback screen (docs/02): what the kitchen sees if the Go core
+         won't start. Short and plain; the updater keeps looking for the fix. -->
+    <string name="fallback">Something went wrong.\nA fix is on its way.</string>
+</resources>
