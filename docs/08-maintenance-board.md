@@ -1,6 +1,6 @@
 # 08 — The maintenance board
 
-Status: drafting.
+Status: agreed (Jeff, 6 Dec 2026).
 
 The first screen's data, already built in Home Assistant (4 Dec 2026,
 `shrine-network/inventory/changes.md`).
@@ -22,18 +22,18 @@ exhaust hose and duct (Laundry); water heater flush (Utility).
 
 ## To decide
 
-- Does the task list and its tool move into this repo, and the tool into
-  Go? **Proposed:** no. The task list names the house's rooms and
+- Does the task list and its tool move into this repo, and the tool into Go?
+  **Agreed** (6 Dec 2026): no. The task list names the house's rooms and
   appliances, which this public repository doesn't hold, and the tool
   changes Home Assistant, which is the site's work through its loop
   (CLAUDE.md, "Who does what"). The tablet reads what the tool built.
 - Adding a task: still Jeff asking and Claude applying from the laptop?
-  **Proposed:** yes, through the site's loop, as today. A new task then
-  appears on the tablet with no release, because the board is read from
-  Home Assistant by its entities' pattern, not from a list in the app.
-- Showing "next due" on the tablet: computed by the app, or a new HA
-  sensor? **Proposed:** from Home Assistant. Each task's interval lives in
-  `maintenance_tasks.yaml`, so the tool adds the next due date as an
+  **Agreed** (6 Dec 2026): yes, through the site's loop, as today. A new
+  task then appears on the tablet with no release, because the board is read
+  from Home Assistant by its entities' pattern, not from a list in the app.
+- Showing "next due" on the tablet: computed by the app, or a new HA sensor?
+  **Agreed** (6 Dec 2026): from Home Assistant. Each task's interval lives
+  in `maintenance_tasks.yaml`, so the tool adds the next due date as an
   attribute of `sensor.<task>`, beside the status it already computes from
   the same interval. One rule in one place: the app showing a date that
   disagreed with the status beside it is the failure this avoids.

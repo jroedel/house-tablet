@@ -64,12 +64,18 @@ open question 4.
 - **Power**: in-wall USB-C or PoE to USB-C; no cable down the wall.
 - **Battery** always plugged in: charge limit if the tablet has one, or a
   switched outlet; swelling risk.
-- **The screen**: **on during the day, off at 8 p.m.** (Jeff,
-  5 Dec 2026); when it comes on in the morning is open question 5.
+- **The screen**: **on at 9 a.m., off at 8 p.m.** (Jeff, 5 and 6 Dec
+  2026; open question 5).
   Brightness by time of day; burn-in from a still layout (the Tab M9's
   screen is an LCD, so image retention more than burn-in, to check).
-- **The network** it joins: the Fathers' network once the site has one
-  (`shrine-network`), Wi-Fi or wired through a USB-C adapter.
+- **The network** it joins: **the Fathers' network**, where Home Assistant
+  is (Jeff, 6 Dec 2026). At provisioning it was left on the Wi-Fi it was
+  already on, which isn't the Fathers'; with Home Assistant on plain HTTP
+  (doc 07), the tablet's token would cross whichever network the tablet is
+  on, so **the token goes on the tablet only after the move**. The move is
+  the site's (`../shrine-network`): which Wi-Fi, an address reserved for
+  the tablet, and the Wi-Fi set on the tablet by hand or over adb, with
+  Jeff's yes. Wi-Fi, or wired through a USB-C adapter (open question 3).
 
 ## Open questions
 
@@ -90,6 +96,10 @@ open question 4.
    Watch its version over the first weeks after provisioning. If it stops,
    the risk is small (it only ever shows our own pages, doc 02), but doc 14
    says so.
-5. When does the screen come on: a fixed hour (6 a.m.?), or the first touch
-   after a set hour, or someone walking in (a motion sensor in Home
-   Assistant)?
+5. ~~When does the screen come on: a fixed hour (6 a.m.?), or the first
+   touch after a set hour, or someone walking in (a motion sensor in Home
+   Assistant)?~~ **9 a.m., a fixed hour** (Jeff, 6 Dec 2026), and off at
+   8 p.m. Both hours are settings (doc 11), so changing them needs no
+   release. The shell turns the screen **on**, not only keeps it on (doc
+   04, "Provisioned"), and holds the tablet awake while the screen is off
+   (doc 12, open question 5). A shell change, said so in its PR.

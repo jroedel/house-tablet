@@ -23,16 +23,16 @@ slowly, pulled from somewhere rather than kept in sexton's file.
 | [03 The tablet](03-the-tablet.md) | The hardware, the wall, power, the screen, the network it joins | **agreed** |
 | [04 Provisioning and kiosk](04-provisioning-and-kiosk.md) | Factory reset to a locked kiosk over adb, and getting back in | **agreed** |
 | **What it shows** | | |
-| [05 Screens](05-screens.md) | The screens, how each behaves, the words on them | drafting |
-| [06 Brand and look](06-brand-and-look.md) | The Schoenstatt Fathers brand made for this screen | drafting |
+| [05 Screens](05-screens.md) | The screens, how each behaves, the words on them | **agreed** |
+| [06 Brand and look](06-brand-and-look.md) | The Schoenstatt Fathers brand made for this screen | **agreed** |
 | **What it talks to** | | |
-| [07 Home Assistant](07-home-assistant.md) | Its own user, what it reads, the few actions it may take, offline | drafting |
+| [07 Home Assistant](07-home-assistant.md) | Its own user, what it reads, the few actions it may take, offline | **agreed** |
 | **The three parts** | | |
-| [08 The maintenance board](08-maintenance-board.md) | Tasks, statuses, the dated log | drafting |
-| [09 Alerts](09-alerts.md) | Three severities, every alert and its severity, how alerts reach the tablet | drafting |
-| [10 Water and power](10-water-and-power.md) | Use against last month and last year; irrigation apart; how economically heating and cooling are run | drafting |
+| [08 The maintenance board](08-maintenance-board.md) | Tasks, statuses, the dated log | **agreed** |
+| [09 Alerts](09-alerts.md) | Three severities, every alert and its severity, how alerts reach the tablet | **agreed** |
+| [10 Water and power](10-water-and-power.md) | Use against last month and last year; irrigation apart; how economically heating and cooling are run | **agreed** |
 | **Credentials** | | |
-| [11 Secrets and credentials](11-secrets-and-credentials.md) | What it holds, where it pulls it from, rotation, keeping it on the tablet | drafting |
+| [11 Secrets and credentials](11-secrets-and-credentials.md) | What it holds, where it pulls it from, rotation, keeping it on the tablet | **agreed** |
 | **Delivery** | | |
 | [12 Install and update](12-install-and-update.md) | First install over adb; the shell's updater; no downgrade, so forward-only fixes | **agreed** |
 | [13 Releases and CI](13-releases-and-ci.md) | Push to deploy: PR, checks, merge, signed release, the tablet; the emulator update test; the signing key | **agreed** |

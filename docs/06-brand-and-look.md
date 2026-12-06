@@ -1,6 +1,8 @@
 # 06 — Brand and look
 
-Status: drafting. First mockups 5 Dec 2026, with the frontend-design
+Status: agreed (Jeff, 6 Dec 2026).
+
+First mockups 5 Dec 2026, with the frontend-design
 plugin: `design/mockups/` (`mockups.html`, and a PNG of each screen at the
 tablet's real size, 1340 x 800).
 
@@ -81,10 +83,10 @@ for that: the layout grid, type sizes, tiles, buttons, motion if any.
    (an outline circle with "i"). On Home's blue, Attention's triangle is
    a lighter amber, `#FFB21A`, which reads as the "little yellow
    triangle" Jeff asked for and stands 6.9:1 against the blue.
-2. **Contrast at a distance** and in a bright kitchen. **Proposed:** text
-   is ink on the neutral, white on Shrine blue, or white on the Urgent red,
-   all well above 4.5:1; secondary text `#4F4A52`. To check on the tablet
-   itself, on the wall, at midday.
+2. **Contrast at a distance** and in a bright kitchen. **Agreed** (6 Dec
+   2026): text is ink on the neutral, white on Shrine blue, or white on the
+   Urgent red, all well above 4.5:1; secondary text `#4F4A52`. To check on
+   the tablet itself, on the wall, at midday.
 3. **A night look** for a dark kitchen. **Decided:** none: the screen is
    off from 8 p.m. (Jeff, 5 Dec 2026, doc 03). An Urgent alert at night
    wakes the screen at full red (doc 09, open question 2 on sound).

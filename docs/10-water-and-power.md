@@ -1,6 +1,6 @@
 # 10 — Water and power
 
-Status: drafting.
+Status: agreed (Jeff, 6 Dec 2026).
 
 How much water and power the house uses, measured against itself: this
 month so far against the same day last month and last year, in gallons,
@@ -116,17 +116,17 @@ and degree-days this month.
 2. **The utility sign-in** for daily electricity (Jeff's to give). Jeff is
    getting access (6 Dec 2026).
 3. **Water and power rates** for the dollar figures: from the bills, or the
-   utilities' published rates? **Proposed:** the published rate schedules,
-   kept as configuration (doc 11), not code, and checked once against a
-   real bill; a rate change is then a setting, and the screen says
+   utilities' published rates? **Agreed** (6 Dec 2026): the published rate
+   schedules, kept as configuration (doc 11), not code, and checked once
+   against a real bill; a rate change is then a setting, and the screen says
    "about", since taxes and fixed charges are left out.
 4. **Last year's power**: how far back the utility's data goes when it is
    first connected.
 5. **The rating's words**: is "12% less than usual for this weather" the
    form the Fathers would read, or a simpler three-way (better, as usual,
-   worse)? **Proposed:** the three-way words as the headline ("Better than
-   usual for this weather"), with the percentage small beside them for
-   whoever wants it. Read from across a kitchen, the words carry; a
+   worse)? **Agreed** (6 Dec 2026): the three-way words as the headline
+   ("Better than usual for this weather"), with the percentage small beside
+   them for whoever wants it. Read from across a kitchen, the words carry; a
    difference within a few percent is "as usual", so the rating doesn't
    flicker on noise. Decided with the rating itself, after a year of data.
 6. **The propane, if ever** (last, after water and electricity; Jeff,
