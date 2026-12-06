@@ -105,13 +105,46 @@ the emulator's boot.
 - Dropped: Ed25519 `SHA256SUMS.sig` (doc 12, open question 4), the swap and
   rollback tests, Windows.
 
+**Built** (PR 5 of the plan, 5 Dec 2026):
+
+- `ci.yml`: four jobs side by side. `lint` (vet here and for Android, gofmt,
+  tidy, govulncheck); `test` (race tests, the pages' script tests);
+  `android` (`make apk`, `make android-lint`); `update-e2e` (on KVM, a fresh
+  emulator, `make update-e2e` on this PR's debug builds).
+- `release.yml`: the `ready` gate on `release-cert.sha256` and the two
+  secrets; the version from `releaseversion`; the checks again; `make
+  release-apks`, which builds the release APKs and signs them with
+  `scripts/sign-release`; then the gates, the draft, the attached-files gate
+  and publish, as reconcile-checks'. The gates: each APK's only signer is the
+  certificate in `release-cert.sha256` and `SHA256SUMS` matches; the
+  versionCode is the version's and above the last release's; the previous
+  release, as published, updates itself to this one in a fresh emulator
+  (the first release: installed fresh, it starts healthy, in lock task).
+  Rehearsed on this machine with a throwaway key: v0.1.0 to v0.1.1, release
+  builds, passed.
+- The release's files: `house-tablet-vX.Y.Z-arm64-v8a.apk`,
+  `house-tablet-vX.Y.Z-x86_64.apk`, `SHA256SUMS`. No v4 `.idsig`
+  signatures: the tablet installs whole files.
+
 ## The release signing key
 
 Made once, by a person, before the first release, as reconcile-checks'
-key: `make release-keygen` makes the keystore and writes it (base64) and its
-password into `secrets.env`; save `secrets.env` in the vault; commit
-`release-cert.sha256` by PR; `make release-send-secret` sets the GitHub
-secrets; `make release-status` checks all of it. **Losing it** means the
+key: `make release-keygen` makes the key and writes it into `secrets.env`;
+save `secrets.env` in the vault; commit `release-cert.sha256` by PR; `make
+release-send-secret` sets the GitHub secrets; `make release-status` checks
+all of it.
+
+**As built** (`scripts/releasekey`): not a Java keystore but what
+`apksigner` takes directly, an RSA 4096 private key (PKCS#8) and its
+self-signed certificate (valid 30 years; Android doesn't check expiry, but
+nothing is gained by a key that has to be replaced). So no `keytool`, no
+keystore password, and the tool is plain Go. `secrets.env` holds both, as
+`RELEASE_APK_KEY_B64` and `RELEASE_APK_CERT_B64`; they become the GitHub
+secrets `RELEASE_APK_KEY` and `RELEASE_APK_CERT`; `release-cert.sha256` is
+the certificate's SHA-256, the digest `apksigner verify --print-certs`
+prints. `keygen` refuses to replace a key already in `secrets.env`. Its
+tests make throwaway keys, and one checks `apksigner` reads back the same
+digest. **Losing it** means the
 tablet can't take an update signed by a new key: it would be uninstalled and
 provisioned again by hand (doc 04). Agents never make, read or set it.
 

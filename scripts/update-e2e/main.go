@@ -20,6 +20,10 @@
 //   - and then takes the good release with no tap: the new version installed,
 //     started again by itself, back in lock task, its core healthy.
 //
+// With -first and no -old, the first release's gate (docs/13): there is no
+// release before it to update from, so it installs -new as Device Owner and
+// checks only that it starts, in lock task, its core healthy.
+//
 // make update-e2e builds the APKs, starts the emulator and runs this.
 package main
 
@@ -55,6 +59,7 @@ func main() {
 	flag.StringVar(&c.newTag, "new-tag", "v0.0.2", "its version")
 	flag.StringVar(&c.wrongKey, "wrong-key", "", "-new, signed with another key")
 	flag.IntVar(&c.port, "port", 8787, "the port the fake GitHub listens on, here and on the emulator")
+	flag.BoolVar(&c.first, "first", false, "the first release: install -new and check it starts; no update")
 	flag.Parse()
 
 	if err := run(c); err != nil {
@@ -71,9 +76,18 @@ type config struct {
 	new, newTag string
 	wrongKey    string
 	port        int
+	first       bool
 }
 
 func run(c config) error {
+	if c.first {
+		if c.serial == "" || c.new == "" {
+			return errors.New("-first needs -serial and -new")
+		}
+
+		return startsHealthy(device{adb: c.adb, serial: c.serial}, c.new, c.newTag)
+	}
+
 	if c.serial == "" || c.old == "" || c.new == "" || c.wrongKey == "" {
 		return errors.New("-serial, -old, -new and -wrong-key are all needed")
 	}
@@ -108,23 +122,7 @@ func run(c config) error {
 
 	// --- the old version, as Device Owner ----------------------------------
 
-	step("installing %s as Device Owner", c.oldTag)
-	if _, err := d.run("install", c.old); err != nil {
-		return err
-	}
-	if out, err := d.shell("dpm", "set-device-owner", pkg+"/.Admin"); err != nil || !strings.Contains(out, "Success") {
-		return fmt.Errorf("set-device-owner: %v: %s", err, out)
-	}
-	// Not cleared first: on a freshly booted emulator the boot broadcast may
-	// already have started the app (android/.../Restart.kt), and then this
-	// start finds it running and its core's line is already in the log.
-	if _, err := d.shell("am", "start", "-n", pkg+"/.MainActivity"); err != nil {
-		return err
-	}
-	if err := d.waitLog("GoLog", `core started"? version=`+regexp.QuoteMeta(c.oldTag), time.Minute); err != nil {
-		return fmt.Errorf("%s did not start its core: %w", c.oldTag, err)
-	}
-	if err := d.waitLockTask(time.Minute); err != nil {
+	if err := startsHealthy(d, c.old, c.oldTag); err != nil {
 		return err
 	}
 
@@ -188,6 +186,33 @@ func run(c config) error {
 	}
 
 	return nil
+}
+
+// startsHealthy installs apk as Device Owner, starts it, and checks its core
+// started at tag, answered its health check, and the tablet is in lock task.
+func startsHealthy(d device, apk, tag string) error {
+	step("installing %s as Device Owner", tag)
+	if _, err := d.run("install", apk); err != nil {
+		return err
+	}
+	if out, err := d.shell("dpm", "set-device-owner", pkg+"/.Admin"); err != nil || !strings.Contains(out, "Success") {
+		return fmt.Errorf("set-device-owner: %v: %s", err, out)
+	}
+
+	// Not cleared first: on a freshly booted emulator the boot broadcast may
+	// already have started the app (android/.../Restart.kt), and then this
+	// start finds it running and its core's line is already in the log.
+	if _, err := d.shell("am", "start", "-n", pkg+"/.MainActivity"); err != nil {
+		return err
+	}
+	if err := d.waitLog("GoLog", `core started"? version=`+regexp.QuoteMeta(tag), time.Minute); err != nil {
+		return fmt.Errorf("%s did not start its core: %w", tag, err)
+	}
+	if err := d.waitLog("GoLog", `path=/healthz status=200`, time.Minute); err != nil {
+		return fmt.Errorf("%s's core is not healthy: %w", tag, err)
+	}
+
+	return d.waitLockTask(time.Minute)
 }
 
 func step(format string, args ...any) {

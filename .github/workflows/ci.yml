@@ -1,0 +1,202 @@
+# The checks on every pull request (docs/13-releases-and-ci.md, "The path",
+# step 2), side by side. From reconcile-checks' ci.yml: actions pinned by
+# commit, each job's Go cache restored from main and saved only on main, a
+# stale run cancelled, docs-only changes skipped.
+#
+# The update test is here as well as in the release: here it runs on debug
+# builds, before the review, so a broken updater is found before anyone
+# merges it; the release runs it again on what the tablet will actually
+# receive (docs/13, open question 1).
+
+name: CI
+
+on:
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - '.claude/**'
+      - 'design/**'
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - '.claude/**'
+      - 'design/**'
+
+  # So go-version.yml can start CI on the pull request it opens: a pull
+  # request opened with the workflow's own token starts no workflows.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - &where
+        name: where Go keeps its caches
+        shell: bash
+        run: |
+          echo "GO_BUILD_CACHE=$(go env GOCACHE)" >> "$GITHUB_ENV"
+          echo "GO_MOD_CACHE=$(go env GOMODCACHE)" >> "$GITHUB_ENV"
+
+      - &restore
+        name: restore this job's Go cache, from main
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.GO_BUILD_CACHE }}
+            ${{ env.GO_MOD_CACHE }}
+          key: go-${{ runner.os }}-${{ github.job }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ github.job }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-${{ github.job }}-
+
+      - name: lint (vet here and for Android, gofmt)
+        run: make lint
+
+      - name: go.mod and go.sum are tidy
+        run: make tidy-check
+
+      - name: vulnerability scan
+        run: make vuln-check
+
+      - &save
+        name: save this job's Go cache, on main only
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.GO_BUILD_CACHE }}
+            ${{ env.GO_MOD_CACHE }}
+          key: go-${{ runner.os }}-${{ github.job }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - *where
+      - *restore
+
+      - name: unit tests, with the race detector
+        env:
+          GOFLAGS: -count=1
+        run: make test-unit
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: the pages' script tests
+        run: make test-js
+
+      - *save
+
+  # The Go core bound into the .aar, the shell built around it, and Android's
+  # lint on the shell (a warning fails it).
+  android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - *where
+      - *restore
+
+      - &java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle.kts
+            android/gradle/libs.versions.toml
+            android/gradle/wrapper/gradle-wrapper.properties
+
+      # The runner has an Android SDK; these are the parts this build pins
+      # (the Makefile's NDK_VERSION, the platform, the build tools). The
+      # licences come from yes(1) through a process substitution rather than
+      # a pipe: once sdkmanager stops reading, yes dies of a broken pipe, and
+      # the step's pipefail would count that as the step failing.
+      - &sdk
+        name: the Android SDK packages the build needs
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" > /dev/null < <(yes)
+
+      - name: the APKs (debug), for the tablet and the emulator
+        run: make apk
+
+      - name: Android lint
+        run: make android-lint
+
+      - *save
+
+  # The updater's test (docs/13, "The update test, in an emulator"), on the
+  # debug builds of this pull request.
+  update-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - *where
+      - *restore
+      - *java
+      - *sdk
+
+      - &kvm
+        name: the emulator may use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - &emulator
+        name: the emulator, and Android 13's image (the tablet's, docs/03)
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "emulator" "system-images;android-33;google_apis;x86_64" > /dev/null < <(yes)
+
+      - name: the update test
+        run: make update-e2e
+
+      - name: the emulator's log, if it failed
+        if: failure()
+        run: cat build/e2e/emulator.log || true
+
+      - *save

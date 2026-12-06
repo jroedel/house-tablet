@@ -1,0 +1,303 @@
+# Push to deploy (docs/13-releases-and-ci.md, "The path", step 4): every
+# merge to main that changes the app becomes a signed release, and the tablet
+# installs it by itself within minutes (docs/12). Nobody tags or publishes by
+# hand (CLAUDE.md, section 6): publishing the release is what makes the tag.
+#
+# From reconcile-checks' release.yml. What differs is Android: one APK per
+# processor, signed with apksigner, the certificate's digest the gate rather
+# than a key built into the binary, and the update test in an emulator.
+#
+# Queued, never cancelled: two merges in a row are two releases, in order. A
+# failed gate leaves at most a draft, and nothing reaches the tablet. To
+# pause releases, a person disables this workflow on GitHub.
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - '.claude/**'
+      - 'design/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # Nothing is released until a person has made the key and committed its
+  # certificate's digest (docs/13, "The release signing key").
+  ready:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.key.outputs.go }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: is there a release key?
+        id: key
+        env:
+          RELEASE_APK_KEY: ${{ secrets.RELEASE_APK_KEY }}
+          RELEASE_APK_CERT: ${{ secrets.RELEASE_APK_CERT }}
+        run: |
+          if [ ! -s release-cert.sha256 ]; then
+            echo "::warning::No release-cert.sha256 on main yet, so nothing is released."
+            echo "::warning::A person makes the key: make release-keygen (docs/13, \"The release signing key\")."
+            echo "go=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$RELEASE_APK_KEY" ] || [ -z "$RELEASE_APK_CERT" ]; then
+            echo "::error::release-cert.sha256 is on main, but the secrets RELEASE_APK_KEY and RELEASE_APK_CERT are not both set."
+            echo "::error::A person runs make release-send-secret."
+            exit 1
+          fi
+
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: ready
+    if: needs.ready.outputs.go == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: the version
+        id: version
+        run: |
+          if latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name + " " + .target_commitish' 2>"$RUNNER_TEMP/latest.err"); then
+            tag=${latest%% *}
+            target=${latest#* }
+          elif grep -q "Not Found" "$RUNNER_TEMP/latest.err"; then
+            tag=""
+            target=""
+          else
+            cat "$RUNNER_TEMP/latest.err"
+            echo "::error::couldn't ask GitHub for the latest release; re-run this workflow."
+            exit 1
+          fi
+
+          if [ -n "$tag" ] && [ "$target" = "$GITHUB_SHA" ]; then
+            echo "::notice::$GITHUB_SHA is already released, as $tag."
+            echo "version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          labels=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[0].labels[].name] | join(",")' 2>/dev/null) || labels=""
+          version=$(go run ./scripts/releaseversion -latest "$tag" -labels "$labels")
+
+          echo "::notice::releasing $version (after ${tag:-no release}; labels: ${labels:-none})"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "previous=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: the checks, on the merged commit
+        if: steps.version.outputs.version != ''
+        run: |
+          make lint
+          make test-unit
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.version.outputs.version != ''
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: the Android SDK packages the build and the emulator need
+        if: steps.version.outputs.version != ''
+        run: |
+          # yes through a process substitution, not a pipe: see ci.yml's
+          # SDK step.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" \
+            "emulator" "system-images;android-33;google_apis;x86_64" > /dev/null < <(yes)
+          echo "BUILD_TOOLS=$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_ENV"
+
+      - name: build and sign
+        if: steps.version.outputs.version != ''
+        env:
+          RELEASE_APK_KEY: ${{ secrets.RELEASE_APK_KEY }}
+          RELEASE_APK_CERT: ${{ secrets.RELEASE_APK_CERT }}
+        run: make release-apks VERSION=${{ steps.version.outputs.version }}
+
+      - name: gate - every APK is signed with the release key, and only it
+        if: steps.version.outputs.version != ''
+        run: |
+          want=$(tr -d ' \n' < release-cert.sha256)
+
+          for apk in dist/*.apk; do
+            "$BUILD_TOOLS/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/certs.txt"
+            got=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt")
+            signers=$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' "$RUNNER_TEMP/certs.txt")
+
+            if [ "$got" != "$want" ] || [ "$signers" != 1 ]; then
+              cat "$RUNNER_TEMP/certs.txt"
+              echo "::error::$apk is signed by $got ($signers signers); release-cert.sha256 says $want"
+              exit 1
+            fi
+          done
+
+          cd dist && sha256sum -c SHA256SUMS
+
+      - name: gate - the versionCode rises
+        if: steps.version.outputs.version != ''
+        run: |
+          code() { local v=${1#v}; IFS=. read -r x y z <<< "$v"; echo $(( x * 10000 + y * 100 + z )); }
+
+          want=$(code "${{ steps.version.outputs.version }}")
+          previous=${{ steps.version.outputs.previous }}
+          floor=$([ -n "$previous" ] && code "$previous" || echo 0)
+
+          for apk in dist/*.apk; do
+            got=$("$BUILD_TOOLS/aapt2" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+            if [ "$got" != "$want" ] || [ "$got" -le "$floor" ]; then
+              echo "::error::$apk has versionCode $got; want $want, above ${previous:-nothing} ($floor)"
+              exit 1
+            fi
+          done
+
+      - name: the emulator may use KVM
+        if: steps.version.outputs.version != ''
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # What the tablet will actually receive: the previous release, as
+      # published, updating itself to this one, both signed with the real
+      # key (docs/13, "The update test, in an emulator"). The first release
+      # has none before it: installed fresh, it must start healthy.
+      - name: gate - the previous release updates to this one
+        if: steps.version.outputs.version != ''
+        run: |
+          version=${{ steps.version.outputs.version }}
+          previous=${{ steps.version.outputs.previous }}
+          adb="$ANDROID_HOME/platform-tools/adb"
+          candidate=dist/house-tablet-$version-x86_64.apk
+
+          serial=$(scripts/emulator start)
+          trap 'scripts/emulator stop' EXIT
+
+          if [ -z "$previous" ]; then
+            echo "::warning::This is the first release: there is no previous one to update from."
+            go run ./scripts/update-e2e -adb "$adb" -serial "$serial" -first -new "$candidate" -new-tag "$version"
+            exit 0
+          fi
+
+          mkdir -p "$RUNNER_TEMP/previous"
+          gh release download "$previous" -p "house-tablet-$previous-x86_64.apk" -D "$RUNNER_TEMP/previous"
+
+          # "Signed by another key": this release, signed again with a
+          # throwaway key made here and gone with the runner.
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=throwaway" \
+            -keyout "$RUNNER_TEMP/t.pem" -out "$RUNNER_TEMP/t.crt" 2>/dev/null
+          openssl pkcs8 -topk8 -nocrypt -in "$RUNNER_TEMP/t.pem" -outform DER -out "$RUNNER_TEMP/t.pk8"
+          "$BUILD_TOOLS/apksigner" sign --key "$RUNNER_TEMP/t.pk8" --cert "$RUNNER_TEMP/t.crt" \
+            --out "$RUNNER_TEMP/wrong-key.apk" "$candidate"
+
+          go run ./scripts/update-e2e -adb "$adb" -serial "$serial" \
+            -old "$RUNNER_TEMP/previous/house-tablet-$previous-x86_64.apk" -old-tag "$previous" \
+            -new "$candidate" -new-tag "$version" \
+            -wrong-key "$RUNNER_TEMP/wrong-key.apk"
+
+      - name: the emulator's log, if a gate failed
+        if: failure()
+        run: cat build/e2e/emulator.log || true
+
+      - name: the release notes
+        if: steps.version.outputs.version != ''
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+
+          The kitchen tablet installs this release by itself, within five
+          minutes, once nobody has touched it for a minute (docs/12). Nothing
+          to do.
+
+          - `house-tablet-vX.Y.Z-arm64-v8a.apk` is the tablet's.
+          - `house-tablet-vX.Y.Z-x86_64.apk` is the emulator's, for the update test.
+          - `SHA256SUMS` lists both files' hashes. The tablet checks its APK
+            against it, and checks the APK is signed with the release key,
+            before it installs anything.
+
+          ---
+          NOTES
+
+      - name: draft the release
+        if: steps.version.outputs.version != ''
+        run: |
+          version=${{ steps.version.outputs.version }}
+
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$version\") | \"\(.id) \(.draft)\"" |
+          while read -r id draft; do
+            [ -n "$id" ] || continue
+
+            if [ "$draft" = false ]; then
+              echo "::error::$version is already published. Refusing to rebuild a release the tablet may be running."
+              exit 1
+            fi
+
+            echo "::notice::removing a stale draft for $version (id $id)"
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+          done
+
+          gh release create "$version" \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "$version" \
+            --generate-notes \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            dist/*
+
+      - name: gate - every file built is attached
+        if: steps.version.outputs.version != ''
+        run: |
+          version=${{ steps.version.outputs.version }}
+
+          ls -1 dist/ | sort > "$RUNNER_TEMP/built.txt"
+
+          id=
+          for try in $(seq 1 12); do
+            id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                   --jq ".[] | select(.tag_name == \"$version\" and .draft) | .id" | sort -n | tail -1)
+
+            if [ -n "$id" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --paginate --jq '.[].name' | sort > "$RUNNER_TEMP/attached.txt"
+              cmp -s "$RUNNER_TEMP/built.txt" "$RUNNER_TEMP/attached.txt" && break
+            fi
+
+            echo "::notice::the draft for $version isn't listed with every file yet (try $try of 12); asking again in 10s"
+            sleep 10
+          done
+
+          [ -n "$id" ] || { echo "::error::no draft for $version"; exit 1; }
+
+          diff -u "$RUNNER_TEMP/built.txt" "$RUNNER_TEMP/attached.txt" || {
+            echo "::error::the draft does not carry what the build made (- built, + attached)"
+            exit 1
+          }
+
+          echo "id=$id" >> "$GITHUB_ENV"
+
+      - name: publish
+        if: steps.version.outputs.version != ''
+        run: |
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" \
+            -F draft=false -f tag_name="${{ steps.version.outputs.version }}" >/dev/null
+
+          echo "::notice::published ${{ steps.version.outputs.version }}; the tablet installs it within five minutes."

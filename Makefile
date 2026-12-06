@@ -229,3 +229,41 @@ update-e2e: aar ## The updater's test in an Android emulator (needs KVM; about f
 		-old $(E2E)/old.apk -old-tag $(E2E_OLD) -new $(E2E)/new.apk -new-tag $(E2E_NEW) \
 		-wrong-key $(E2E)/wrong-key.apk; status=$$?; \
 	if [ -n "$$started" ]; then scripts/emulator stop; fi; exit $$status
+
+# ---------------------------------------------------------------------------
+# The release (docs/13): the release job's, on a merge to main.
+
+.PHONY: release-apks
+release-apks: aar ## The release's APKs and SHA256SUMS in dist/, signed from RELEASE_APK_KEY/CERT (the release job's; VERSION=vX.Y.Z)
+	@case "$(VERSION)" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "usage: make release-apks VERSION=vX.Y.Z" >&2; exit 2;; esac
+	cd android && ./gradlew --quiet assembleRelease -PappVersion=$(VERSION)
+	BUILD_TOOLS=$(BUILD_TOOLS) scripts/sign-release $(VERSION)
+
+# ---------------------------------------------------------------- the release key
+#
+# These read secrets.env, which is not in the repository; it lives in the
+# password vault. They are a person's, at a terminal: .claude/settings.json
+# denies them to agents (CLAUDE.md, section 6). secrets.env.example says what
+# goes in the file and in what order these are run.
+
+.PHONY: release-keygen
+release-keygen: ## Make the release key into secrets.env, and its certificate's SHA-256 into release-cert.sha256 (once)
+	$(GO) run ./scripts/releasekey keygen
+
+.PHONY: release-send-secret
+release-send-secret: ## Send the key and certificate to the GitHub secrets RELEASE_APK_KEY and RELEASE_APK_CERT
+	$(GO) run ./scripts/releasekey check
+	$(GO) run ./scripts/releasekey secret key | gh secret set RELEASE_APK_KEY
+	$(GO) run ./scripts/releasekey secret cert | gh secret set RELEASE_APK_CERT
+
+.PHONY: release-status
+release-status: ## Is the release key in place: secrets.env, release-cert.sha256 on main, the GitHub secrets?
+	@$(GO) run ./scripts/releasekey check
+	@git fetch -q origin main
+	@if [ "$$(git show origin/main:release-cert.sha256 2>/dev/null)" = "$$($(GO) run ./scripts/releasekey fingerprint)" ]; then \
+		echo "release-cert.sha256 on main matches."; \
+	else echo "release-cert.sha256 is not on main yet, or differs: commit it by pull request."; fi
+	@for s in RELEASE_APK_KEY RELEASE_APK_CERT; do \
+		if gh secret list | grep -q "^$$s\b"; then echo "GitHub has the secret $$s."; \
+		else echo "GitHub has no secret $$s: run make release-send-secret."; fi; \
+	done

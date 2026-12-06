@@ -1,0 +1,40 @@
+# Weekly, grouped, and merged by a person like everything else (docs/13): a
+# merge is a release that reaches the tablet on the wall.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: Bump
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      go-modules:
+        patterns: ["*"]
+    commit-message:
+      prefix: Bump
+
+  # The shell's build: the Android Gradle plugin, in android/gradle/libs.versions.toml,
+  # and Gradle itself, in the wrapper. A change here is a change to the shell,
+  # which holds the updater: the update test in CI is what it must pass.
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      gradle:
+        patterns: ["*"]
+    commit-message:
+      prefix: "shell: Bump"

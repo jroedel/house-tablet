@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# scripts/sign-release vX.Y.Z
+#
+# The release job's: signs the release build's APKs with the release key and
+# writes them, with SHA256SUMS, into dist/ (docs/13, "The path"). The key and
+# its certificate come from the environment, where the job puts the GitHub
+# secrets RELEASE_APK_KEY and RELEASE_APK_CERT (base64 of a PKCS#8 key and of
+# an X.509 certificate, scripts/releasekey); they are written to a private
+# temporary folder for apksigner and removed when this ends, however it ends.
+#
+# Never run by an agent, and never from secrets.env (CLAUDE.md, section 6).
+set -euo pipefail
+
+version=${1:?usage: scripts/sign-release vX.Y.Z}
+: "${RELEASE_APK_KEY:?RELEASE_APK_KEY is not set}"
+: "${RELEASE_APK_CERT:?RELEASE_APK_CERT is not set}"
+: "${ANDROID_HOME:?ANDROID_HOME is not set}"
+tools=${BUILD_TOOLS:-$ANDROID_HOME/build-tools/36.0.0}
+
+secret=$(mktemp -d)
+trap 'rm -rf -- "$secret"' EXIT
+
+(
+	umask 077
+	printf '%s' "$RELEASE_APK_KEY" | base64 -d >"$secret/release.pk8"
+	printf '%s' "$RELEASE_APK_CERT" | base64 -d >"$secret/release.der"
+)
+
+mkdir -p dist
+# Only this version's APKs in dist/: everything there is attached to the
+# release (.github/workflows/release.yml), and a build of another version
+# left from an earlier run on the same machine must not be.
+find dist -maxdepth 1 -type f \( -name 'house-tablet-*.apk' -o -name '*.idsig' -o -name SHA256SUMS \) -delete
+
+for abi in arm64-v8a x86_64; do
+	unsigned=android/app/build/outputs/apk/release/app-$abi-release-unsigned.apk
+	out=dist/house-tablet-$version-$abi.apk
+
+	# Aligned before signing: apksigner's v2+ signature covers the whole file,
+	# so anything done to it after would break the signature.
+	"$tools/zipalign" -f -p 4 "$unsigned" "$secret/$abi.apk"
+	# No v4 signature (an .idsig beside the APK, for streaming installs over
+	# adb): the tablet installs whole files, and the release would carry
+	# files nobody uses.
+	"$tools/apksigner" sign --v4-signing-enabled false \
+		--key "$secret/release.pk8" --cert "$secret/release.der" --out "$out" "$secret/$abi.apk"
+	echo "signed $out"
+done
+
+(cd dist && sha256sum house-tablet-"$version"-*.apk >SHA256SUMS)
+cat dist/SHA256SUMS
