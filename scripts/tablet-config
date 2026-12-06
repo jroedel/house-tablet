@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# scripts/tablet-config --serial S --ha-url URL --house FILE [--dry-run] TOKEN_FILE
+#
+# Puts the house's configuration on a tablet over adb (docs/11): Home
+# Assistant's address, the tablet's token, and the house setting. Then it
+# reads the tablet's log back until the core says it is connected, or
+# refused, or a minute has passed.
+#
+# Run under sexton, so the token reaches it on fd 3 and nowhere else:
+#
+#   sexton secret run HOMEASSISTANT_TABLET_TOKEN --site ../shrine-network \
+#       --reason "the kitchen tablet's configuration" -- \
+#       scripts/tablet-config --serial <adb serial> --ha-url http://192.0.2.10:8123 \
+#       --house ../shrine-network/<the house setting>.json /dev/fd/3
+#
+# Asked of Jeff each time it is run against the tablet (CLAUDE.md, "Who
+# does what"): it changes what the tablet on the wall talks to.
+#
+# Where the token goes: read from TOKEN_FILE into this script's memory, then
+# written into adb shell's standard input as part of the one command run on
+# the tablet. Never in a file, never in a command line on this machine
+# (where any user's `ps` would show it), never printed. On the tablet it is
+# briefly in `am`'s arguments, which only the shell and root can read, and
+# then only in the app's encrypted configuration (Config.kt).
+#
+# --serial is required, never guessed: an emulator and the tablet are often
+# both attached, and the wrong one would be the wrong house's token on it.
+# --dry-run prints the command it would send, the token shown as its length.
+set -euo pipefail
+
+: "${ANDROID_HOME:=$HOME/Android/Sdk}"
+ADB="$ANDROID_HOME/platform-tools/adb"
+
+serial="" ha_url="" house="" dry=0 token_file=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --serial) serial=$2; shift 2 ;;
+    --ha-url) ha_url=$2; shift 2 ;;
+    --house) house=$2; shift 2 ;;
+    --dry-run) dry=1; shift ;;
+    -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
+    -*) echo "tablet-config: unknown flag $1" >&2; exit 2 ;;
+    *) token_file=$1; shift ;;
+  esac
+done
+
+fail() { echo "tablet-config: $*" >&2; exit 1; }
+
+[ -n "$serial" ] || fail "--serial is required: which device (adb devices)"
+[ -n "$ha_url" ] || fail "--ha-url is required"
+[ -n "$house" ] || fail "--house is required: the house setting's JSON file, kept outside this repository"
+[ -n "$token_file" ] || fail "the token's file is required: /dev/fd/3 under sexton"
+
+# The same checks the shell makes as a setting arrives (Config.kt), made
+# here first, so a mistake is said on this machine and not only in the
+# tablet's log.
+[[ "$ha_url" =~ ^https?://[^[:space:]/]+(/[^[:space:]]*)?$ ]] || fail "--ha-url is not an http:// or https:// address"
+
+token=$(<"$token_file")
+token=${token%$'\n'}
+[ -n "$token" ] || fail "the token is empty"
+[[ "$token" =~ ^[A-Za-z0-9._-]+$ ]] || fail "the token has characters a Home Assistant token doesn't"
+
+house_json=$(python3 -I -c '
+import json, sys
+v = json.load(open(sys.argv[1]))
+if not isinstance(v, dict):
+    sys.exit("not a JSON object")
+print(json.dumps(v, separators=(",", ":")))
+' "$house") || fail "--house is not a JSON object"
+
+# Single-quoted for the tablet's shell: a quote inside becomes '\''.
+quote() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
+
+command="am broadcast -a io.github.jroedel.housetablet.CONFIG \
+-n 'io.github.jroedel.housetablet/.Config\$Receiver' \
+--es ha_url $(quote "$ha_url") --es house $(quote "$house_json") --es ha_token $(quote "$token")"
+
+if [ "$dry" = 1 ]; then
+  echo "${command//$token/<the token, ${#token} characters>}"
+  exit 0
+fi
+
+state=$("$ADB" -s "$serial" get-state 2>/dev/null) || fail "no device $serial (adb devices)"
+[ "$state" = device ] || fail "$serial is $state, not ready"
+
+"$ADB" -s "$serial" logcat -c
+printf '%s\nexit\n' "$command" | "$ADB" -s "$serial" shell >/dev/null
+unset token command
+
+echo "sent; reading the tablet's log for up to a minute"
+for _ in $(seq 1 30); do
+  sleep 2
+  log=$("$ADB" -s "$serial" logcat -d -s HouseConfig GoLog 2>/dev/null || true)
+  if grep -q "refused" <<<"$(grep HouseConfig <<<"$log")"; then
+    grep HouseConfig <<<"$log" | sed 's/^.*HouseConfig: /  /'
+    fail "the tablet refused a setting"
+  fi
+  if grep -q 'home assistant: connected' <<<"$log"; then
+    grep HouseConfig <<<"$log" | sed 's/^.*HouseConfig: /  /'
+    grep -o 'msg="home assistant: connected".*' <<<"$log" | head -1 | sed 's/^/  /'
+    echo "connected"
+    exit 0
+  fi
+  if grep -qE 'home assistant: (refused|the token)' <<<"$log"; then
+    grep -oE 'msg="home assistant: [^"]*"' <<<"$log" | sed 's/^/  /'
+    fail "Home Assistant refused the token"
+  fi
+done
+fail "no word from the core within a minute; read the log: adb -s $serial logcat -s GoLog HouseConfig"

@@ -148,6 +148,17 @@ only a computer whose adb key the tablet has authorized (doc 04). It knows
 its settings by name and ignores any other; `--es clear <setting>` removes
 one. Values are never logged.
 
+**Home Assistant and the house, in one go** (MVP PR 7):
+`make tablet-config SERIAL=… HA_URL=… HOUSE=…` runs `scripts/tablet-config`
+under `sexton secret run HOMEASSISTANT_TABLET_TOKEN`, so the token arrives
+on fd 3, goes into `adb shell`'s standard input as part of the one command
+run on the tablet, and is never in a file or a command line on the
+computer, nor printed. The house setting is a file in `../shrine-network`.
+`--serial` is required, never guessed, since the emulator and the tablet
+are often attached together. It then reads the tablet's log until the core
+says "connected" or "the token was refused". `--dry-run` prints what it
+would send, the token as its length.
+
 This answers "what does the tablet hold to get the rest" with: nothing.
 The cost is the one above, a visit with a cable to change anything. Pulling
 from somewhere stays open for credentials that rotate often, if any do.
