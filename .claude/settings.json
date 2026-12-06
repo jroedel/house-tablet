@@ -1,0 +1,46 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(gh secret *)",
+      "Bash(gh variable *)",
+      "Bash(gh pr merge*)",
+      "Bash(gh workflow run*)",
+      "Bash(gh release *)",
+      "Bash(git tag*)",
+      "Bash(git push * v*.*.*)",
+      "Bash(git push * refs/tags/*)",
+      "Bash(git push --tags*)",
+      "Bash(git push * --tags*)",
+      "Bash(git push origin main*)",
+      "Bash(git push * main)",
+      "Bash(git push * HEAD:main*)",
+      "Bash(make release-keygen*)",
+      "Bash(make release-public-key*)",
+      "Bash(make release-send-secret*)",
+      "Bash(make release-status*)",
+      "Bash(go run ./scripts/releasekey*)",
+      "Bash(go run scripts/releasekey*)",
+      "Bash(keytool *)",
+      "Read(./secrets.env)",
+      "Read(./secrets.env.tmp)",
+      "Read(**/*.jks)",
+      "Read(**/*.keystore)",
+      "Read(~/.config/sexton/secrets/**)"
+    ],
+    "ask": [
+      "Bash(fastboot *)",
+      "Bash(adb * reboot*)",
+      "Bash(adb reboot*)",
+      "Bash(adb shell dpm remove*)",
+      "Bash(adb shell dpm clear*)",
+      "Bash(adb shell pm uninstall*)",
+      "Bash(adb uninstall*)",
+      "Bash(adb shell pm clear*)",
+      "Bash(adb shell recovery*)",
+      "Bash(adb shell wipe*)",
+      "Bash(adb shell rm *)",
+      "Bash(adb shell settings put*)",
+      "Bash(adb shell cmd *)"
+    ]
+  }
+}

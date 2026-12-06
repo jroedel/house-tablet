@@ -1,0 +1,11 @@
+# Secrets never live in the repo (docs/09).
+secrets.env
+*.keystore
+*.jks
+local/
+# Build output
+bin/
+dist/
+build/
+*.apk
+*.aar

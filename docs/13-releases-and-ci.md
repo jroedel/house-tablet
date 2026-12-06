@@ -1,0 +1,122 @@
+# 13 — Releases and CI
+
+Status: drafting. Follows Scanner's doc 09 and reconcile-checks' doc 10, "Push
+to deploy", "How the release is built", "Checks on every pull request" and
+"The release signing key", brought over as they are unless written otherwise
+here.
+
+## Push to deploy (Jeff, 5 Dec 2026)
+
+Claude Code opens a pull request; **the engineer's only act is to merge
+it**; minutes later the tablet on the wall has it.
+
+| Step | Time | Note |
+|---|---|---|
+| PR opened → checks pass | 5–10 min | before the review, so not on the clock; the emulator is the slow part |
+| A person reviews and merges | | the one human step |
+| Merge → release published | 5–10 min | a Go build and a Gradle build, then the gates; reconcile-checks' Go-only release takes 4–5 min |
+| Release → the tablet finds it | up to 5 min | doc 12 |
+| Download, check, install, restart | about 1 min | |
+
+So **about 10–15 minutes**, against Scanner's 10. To measure once it runs,
+and to cut if the emulator gate makes it slow (it can move to the PR's
+checks only).
+
+## The path
+
+1. **A pull request**; `main` protected: a PR is the only way in, no force
+   push, conversations resolved.
+2. **CI** (`ci.yml`): for the Go core, lint, race tests, `govulncheck`; the
+   `gomobile bind` and Gradle build; Android lint; the **update test in an
+   emulator** (below). Side by side, cached, docs-only PRs skipped, a stale
+   run cancelled.
+3. **A person merges.** The PR says what changes on the wall; a PR touching
+   the shell says so in its title (CLAUDE.md, section 0).
+4. **The release workflow** (`release.yml`) on the push to `main`:
+   - the `ready` gate: nothing is released until `release-cert.sha256` is on
+     `main`;
+   - the next version from the last release and the PR's `release: minor` /
+     `release: major` label (`scripts/releaseversion`), and the **versionCode
+     derived from it** (X·10000 + Y·100 + Z), always rising;
+   - the checks again; build; sign the APK with the release key;
+     `SHA256SUMS`;
+   - the gates: `apksigner verify` passes and the certificate's SHA-256
+     equals the committed `release-cert.sha256`; the versionCode is above the
+     last release's; **the previous release updates to this one** in the
+     emulator; the draft carries every file;
+   - publish. Queued, never cancelled; a failed gate leaves a draft and
+     nothing reaches the tablet.
+5. **The tablet** finds it within five minutes (doc 12).
+
+Undoing is forward: a revert PR becomes the next version. Pausing: a person
+disables the release workflow on GitHub.
+
+## The update test, in an emulator
+
+The Android twin of Scanner's self-update test, and the most important gate,
+because a broken updater can't be fixed by a release (doc 12). In CI, on an
+x86_64 emulator, freshly made:
+
+1. Install the **previous release's** APK, as downloaded, and make it Device
+   Owner.
+2. Point it at a fake release server serving this release (a test
+   certificate authority trusted on the emulator).
+3. Check it finds, checks and installs the new APK **with no tap**, and the
+   new version starts and answers its health check.
+4. And that it **refuses**: an APK signed by another key, a wrong hash, a
+   lower versionCode, a draft.
+
+The emulator runs the **same Android version as the tablet** (doc 03), as a
+Google APIs image with no account on it, so Device Owner can be set the
+same way as on the wall (doc 04).
+
+**The first release** has no release before it, so its gate installs it
+fresh, makes it Device Owner and checks it starts and is healthy; the
+update itself is first tested by the second release. The tablet is not
+provisioned until there are two (doc 04, step 8).
+
+**Pointing it at the fake server.** The update address is configuration, put
+on the app the same way as the house's (doc 11), so the test can set it on
+the emulator and nothing in the APK differs between the test and the wall.
+That is safe because the address is not what protects the tablet: an APK
+from anywhere is installed only if it is signed with the release key
+(doc 12).
+
+## Brought from reconcile-checks and Scanner (in the skeleton milestone)
+
+- `.github/workflows/ci.yml`, `release.yml`, `go-version.yml`;
+  `.github/dependabot.yml` (Go modules, Gradle, Actions; weekly, grouped; a
+  person merges).
+- `Makefile`: `go-check`, `lint`, `fmt`, `test-unit`, `test`, `vuln-check`,
+  `sym`, `outline`, `dev-tools`; new: `apk`, `update-e2e`; the person's
+  `release-keygen`, `release-send-secret`, `release-status`.
+- `scripts/`: `go-test`, `sym`, `releaseversion`; `releasekey` rewritten for
+  an APK keystore.
+- Dropped: Ed25519 `SHA256SUMS.sig` (doc 12, open question 4), the swap and
+  rollback tests, Windows.
+
+## The release signing key
+
+Made once, by a person, before the first release, as reconcile-checks'
+key: `make release-keygen` makes the keystore and writes it (base64) and its
+password into `secrets.env`; save `secrets.env` in the vault; commit
+`release-cert.sha256` by PR; `make release-send-secret` sets the GitHub
+secrets; `make release-status` checks all of it. **Losing it** means the
+tablet can't take an update signed by a new key: it would be uninstalled and
+provisioned again by hand (doc 04). Agents never make, read or set it.
+
+## Set up once, by a person
+
+The public GitHub repository, `main` protected, the signing key.
+
+## Open questions
+
+1. The emulator gate on every release, or on PRs only (faster deploys)?
+   **Proposed:** both. On the PR it runs on APKs signed with a throwaway
+   key, and catches a broken updater before the review. On the release it
+   is the only test of **what the tablet will actually receive**: the
+   previous release and this one, both signed with the real key, which a
+   PR's checks never hold. A broken updater can't be fixed by a release, so
+   it is worth the few minutes. If the deploy time is too long, the PR
+   run's checks are where to cut, not this.
+2. Measure the real time once the pipeline runs.

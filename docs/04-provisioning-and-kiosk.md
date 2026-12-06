@@ -1,0 +1,144 @@
+# 04 — Provisioning and kiosk
+
+Status: drafting.
+
+From a tablet out of the box to a locked kiosk, done by Claude over adb, and
+how to get back in when it's stuck.
+
+**adb is over USB only, never over the network** (Jeff, 5 Dec 2026): an
+adb port open on the Wi-Fi is a way onto the tablet for anything else on
+that network (doc 14). **USB debugging stays on** after provisioning (Jeff,
+5 Dec 2026), as the way back in if the kiosk's own way out is forgotten or
+the shell won't start. Once the app is installed and is Device Owner,
+everything else reaches the tablet as an update (doc 12), so adb has no
+routine job: it is there for a visit with a cable, to read state and logs
+or to recover.
+
+Every step that wipes, resets, reboots, uninstalls or removes Device Owner
+is asked of Jeff at the time it is done (CLAUDE.md, section 6).
+
+## The Device Owner proof, first
+
+Before any of the app is written: does this tablet accept a Device Owner at
+all (doc 03)? Lenovo's build could refuse, and finding that out after the
+skeleton is built would waste it.
+
+The test needs **no factory reset**, if the tablet allows it:
+
+1. Over adb, read what accounts are on it (`dumpsys account`, read only).
+   Each one (the Google account signed in at the last setup, any Lenovo ID)
+   is removed by Jeff, by hand, in Settings. Removing an account is not a
+   reset, and it doesn't wake Google's "verify your account" lock, which
+   comes only after a wipe.
+2. Install a throwaway test app whose only job is to be a device admin
+   (signed with a throwaway key, never the release key).
+3. `dpm set-device-owner` to it. Android allows this from adb on a tablet
+   already set up, provided it has no accounts and one user.
+4. If it takes: call `startLockTask` and see the tablet pinned to it, then
+   remove the test app as Device Owner (asked of Jeff) so the real app can
+   be the owner later.
+
+If `set-device-owner` refuses for accounts it doesn't show, or because
+Lenovo's build refuses device owners, the next try is the same on a
+factory-reset tablet with setup finished and no account added. If that
+also fails, the tablet fails doc 03.
+
+## What was done to the tablet before the proof (5 Dec 2026)
+
+With Jeff's yes, over adb:
+
+- **Uninstalled** the 15 apps someone had installed, from its time as a
+  register: seven games, the register app itself, Google Home, Docs, Sheets,
+  Slides, News, One and Wallet.
+- **Disabled** (for user 0, `pm disable-user`) 28 preinstalled apps: Google's
+  media, mail, maps, calendar, messaging, Meet, Kids Space and Assistant;
+  Opera; Lenovo's "What's new", its centre, its push-notification service,
+  its split screen, sidebar, sound recorder and Landscape Vision; Motorola's
+  retail demo. Kept: Play Store and Play Services, the WebView, the
+  keyboard, Lenovo's system updater, the launcher, Settings.
+
+A factory reset brings all of it back. Once the app is Device Owner it can
+hide the same apps itself (`setApplicationHidden`), and re-apply the list
+at every start, so a system update that brings one back is undone; the list
+then lives in the shell, and a new provisioning gets it for free.
+
+**Still on it**, and both block `set-device-owner`: the Google account, and
+an account belonging to Meet that survived Meet being disabled. Removing
+them is step 1 of the proof.
+
+## Provisioning, in order
+
+1. **A tablet with no accounts and no screen lock.** Either the proof's
+   tablet, with the test app gone, or a factory reset with every account
+   skipped at setup. Never a screen lock (doc 03, the PIN bug).
+2. Developer options, USB debugging, Claude's adb key authorized on the
+   tablet's screen.
+3. `adb install` the **latest release's APK**, as downloaded from GitHub
+   and checked against its `SHA256SUMS` (doc 12). Never a debug build: a
+   debug build is signed with a different key, so it could never take an
+   update, and replacing it would mean uninstalling the Device Owner.
+4. `dpm set-device-owner` to the app.
+5. The house's configuration and credentials put on (doc 11).
+6. The app, now owner, makes itself the kiosk the first time it starts:
+   - lock task, with only itself allowed, and its features chosen so no
+     home button, recent apps, notifications or status bar reach the
+     screen;
+   - started at boot, and the home app, so nothing else is ever on screen;
+   - no keyguard;
+   - the screen on while powered;
+   - Android's own system updates held for a night window (doc 12);
+   - the user restrictions that stop the kiosk being undone from the
+     tablet: no factory reset from Settings, no adding accounts, no
+     installing other apps from the tablet. Debugging features are
+     deliberately **not** restricted: that restriction would also shut
+     off USB debugging, the way back in.
+7. Check from adb that it is as it should be: Device Owner set, lock task
+   on, the version, the core healthy (read only).
+8. Check it **updates itself**: the first install is a real release, so
+   the next merge must arrive on its own. Wait for it before going on.
+9. **USB debugging left on**, with Android's automatic revoking of adb
+   authorizations turned off (Developer options), so Claude's computer is
+   still authorized months later without a tap on a screen the kiosk may
+   not show. To check on the tablet: whether the "Allow USB debugging?"
+   prompt appears at all under lock task, for a computer not yet
+   authorized.
+
+## Getting back in
+
+- **The way out of the kiosk**: a long press on a hidden spot (the clock's
+  corner, five seconds) asks for a PIN; the right PIN ends lock task and
+  opens Android's Settings, for 15 minutes, then the kiosk comes back by
+  itself. The PIN is configuration (doc 11), never in the code.
+- **The way out is in the shell**, not the Go core, so a core that won't
+  start doesn't lock Jeff out. The shell's fallback screen ("Something went
+  wrong; a fix is on its way", doc 02) has the same hidden spot.
+- **If the way out is forgotten**, or the shell itself won't start: a
+  cable and Claude's authorized computer. Over adb, the shell's state and
+  logs can be read, a fixed release installed over it, or (asked of Jeff
+  each time) lock task left. Short of that, a factory reset from recovery
+  and provisioning again.
+- Still, a shell that won't start is fixed only by hand, which is why it is
+  small, reviewed as such, and its updater tested on every release
+  (doc 13).
+
+## Device Owner and the Google account
+
+`dpm set-device-owner` refuses while any account is on the tablet. The
+13 Nov plan (reset, sign in to Google, set no PIN) suits a tablet used by
+hand; for a Device Owner kiosk the Google account either isn't added at
+all, or is removed before `set-device-owner` (the proof, above). A Device
+Owner kiosk needs no screen lock, which also sidesteps the PIN bug (doc 03).
+A wipe from recovery still brings up Google's "verify your account" lock if
+an account was on it, so a factory reset of this tablet must happen only
+with the Google account's password at hand.
+
+## Open questions
+
+1. ~~adb over USB only, or over the network too?~~ USB only (Jeff,
+   5 Dec 2026).
+2. ~~USB debugging off or on after provisioning?~~ On, as the way back in
+   (Jeff, 5 Dec 2026). What that exposes, to someone who takes the tablet
+   off the wall with a computer, is in doc 14.
+3. ~~The tablet's PIN bug and the order of these steps.~~ No screen lock,
+   ever; the order is above.
+4. Does the tablet's maker allow Device Owner at all? The proof answers it.

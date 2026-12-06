@@ -1,0 +1,116 @@
+# 10 — Water and power
+
+Status: drafting.
+
+How much water and power the house uses, measured against itself: this
+month so far against the same day last month and last year, in gallons,
+kWh and dollars (Jeff, 30 Nov 2026). Calendar months are the yardstick
+because they are fixed, and the bills come in them. Jeff calls this
+**ecological monitoring**: the point is to use less, and to see whether a
+change worked.
+
+## Water
+
+- **What is measured.** The house's city meter, through the water utility's
+  meter portal, now in Home Assistant (5 Dec 2026). It reports a few times a
+  day, so the latest hour can be up to a day old. Its history goes back to
+  2020, exported by Jeff.
+- **Irrigation apart.** The irrigation is behind the same meter. The
+  irrigation controller has its own flow meter, so **indoor = the meter
+  minus irrigation**, hour by hour (Jeff, 30 Nov 2026). Irrigation is most
+  of the summer's water, so a month's total says little without the split.
+- **What it shows** (not how; doc 05 and doc 06 decide that):
+  - gallons month to date, indoor and irrigation apart, against the same
+    day last month and last year;
+  - dollars month to date, from the utility's rates;
+  - the day's use, so a normal night and an unusual one can be told apart.
+- **What it feeds:** the water alerts (doc 09): the meter box freeze, a
+  burst, water running all night.
+
+## Power
+
+- **What is measured.** Nothing yet. Two sources, both decided:
+  - **The electric utility's own data** (its Home Assistant integration):
+    daily kWh and cost, about a day late. Needs Jeff's sign-in to the
+    utility account.
+  - **Live power** from current clamps on the house's feeders, fitted by an
+    electrician. The utility meter's own radio is encrypted and closed to
+    customers.
+- **What it shows:** kWh and dollars month to date, against the same day
+  last month and last year, with a forecast for the whole month; once the
+  clamps are in, the power right now.
+- **Where it goes, appliance by appliance**: smart plugs with power
+  metering on the fridge and the washer, and a clamp on the dryer's
+  circuit, for experiments: a week's baseline, then one change at a time
+  (Jeff, 1 Dec 2026). The results are shown once, as findings, not as a
+  live screen.
+
+## Heating and cooling: how economically we use them
+
+Jeff asked whether this needs a metric of our own. **Mostly no.** The
+standard measure already exists, and the part that is ours is fitted to
+this house after a year of data.
+
+**The standard measure: use per degree-day.** A degree-day is how far a
+day's mean outdoor temperature is from 65 °F: a 45 °F day is 20 heating
+degree-days, an 85 °F day 20 cooling degree-days. Dividing the heating
+system's use by the heating degree-days takes the weather out, so a cold
+month isn't mistaken for waste. It is how utilities and energy auditors
+compare a building with itself across years.
+
+**Use** starts as run time and becomes energy:
+
+1. **Run hours per degree-day**, per system, from now. Home Assistant
+   already records when each system heats or cools (since 30 Nov 2026),
+   and the outdoor temperature from the forecast service, hourly.
+2. **kWh per degree-day** once the utility's data is in, and (if the
+   heating is gas) therms from the gas bill.
+
+**What is ours, after a year**: the house's own expected use. With a full
+year of daily run time against outdoor temperature, each system gets its
+own line: how many hours it should run on a day this cold or this hot,
+including the temperature at which it starts to run at all (the house's
+balance point, rarely exactly 65 °F). The rating is then:
+
+> **this period's use ÷ the use expected for its weather**
+
+shown as plain words, for example **"12% less than usual for this
+weather"**. It rates how the house is run, not the house: better
+insulation would show up as a new normal, set point changes as a better or
+worse rating.
+
+**What it measures well**: the effect of set points and holds, the
+default-and-revert plan (each zone going back to its default after a
+change), and a unit starting to fail (running longer for the same weather).
+
+**Why not a ready-made rating**: the national scores rate the building
+itself (its insulation, its equipment), or rate commercial buildings
+against others; neither says whether this winter was run better than last.
+
+### The year starts when the data does
+
+| Needed for the rating | Recorded? |
+|---|---|
+| Run time per system, hourly | Yes, since 30 Nov 2026, hourly kept forever |
+| Set points and holds per zone | Yes, since 30 Nov 2026 |
+| Outdoor temperature, hourly | Yes, from the forecast service; the outdoor thermometer, which measures the real thing, has been silent since 4 Dec 2026 |
+| Electricity, daily | No: needs the utility sign-in |
+| Gas, if the heating is gas | No: which fuel heats the house is not yet known |
+| Each system's capacity and stages | No: read off the outdoor units and furnaces, to turn run hours into energy |
+
+So the earliest a rating can be defined is **December 2027**, from the
+first full year. Until then the tablet shows the plain numbers: run hours
+and degree-days this month.
+
+## Open questions
+
+1. **What heats the house**: gas furnaces, heat pumps, or electric strips,
+   per system? It decides whether the rating is in kWh or also in therms.
+2. **The utility sign-in** for daily electricity (Jeff's to give).
+3. **Water and power rates** for the dollar figures: from the bills, or the
+   utilities' published rates?
+4. **Last year's power**: how far back the utility's data goes when it is
+   first connected.
+5. **The rating's words**: is "12% less than usual for this weather" the
+   form the Fathers would read, or a simpler three-way (better, as usual,
+   worse)?
