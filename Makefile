@@ -224,7 +224,7 @@ update-e2e: aar ## The updater's test in an Android emulator (needs KVM; about f
 	$(BUILD_TOOLS)/apksigner sign --key $(E2E)/throwaway.pk8 --cert $(E2E)/throwaway.crt \
 		--out $(E2E)/wrong-key.apk $(E2E)/new.apk
 	@serial="$(E2E_SERIAL)"; started=""; \
-	if [ -z "$$serial" ]; then serial=$$(scripts/emulator start); started=1; fi; \
+	if [ -z "$$serial" ]; then serial=$$(scripts/emulator start) || exit 1; started=1; fi; \
 	$(GO) run ./scripts/update-e2e -adb $(ANDROID_HOME)/platform-tools/adb -serial "$$serial" \
 		-old $(E2E)/old.apk -old-tag $(E2E_OLD) -new $(E2E)/new.apk -new-tag $(E2E_NEW) \
 		-wrong-key $(E2E)/wrong-key.apk; status=$$?; \
