@@ -282,7 +282,15 @@ func (h *House) Snapshot() Snapshot {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	return Snapshot{Status: h.status, Since: h.since, Weather: h.weather, Water: h.water, Heating: h.heating}
+	// The unit is read now, not when the forecast came: the forecast and
+	// the weather entity arrive on two subscriptions in either order, and a
+	// forecast that came first would otherwise keep no unit until the next.
+	w := h.weather
+	if e, ok := h.entities[h.set.Config.Weather]; ok && w.Known {
+		w.Unit, _ = e.Attributes["temperature_unit"].(string)
+	}
+
+	return Snapshot{Status: h.status, Since: h.since, Weather: w, Water: h.water, Heating: h.heating}
 }
 
 // Entity is one entity's last known state.
@@ -492,9 +500,6 @@ func (h *House) applyForecast(raw json.RawMessage) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	if e, ok := h.entities[h.set.Config.Weather]; ok {
-		w.Unit, _ = e.Attributes["temperature_unit"].(string)
-	}
 	h.weather = w
 	h.changed()
 }
