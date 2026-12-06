@@ -6,7 +6,7 @@ The tablet's credentials are handled differently from the site's: they
 change slowly and may need to be pulled from somewhere, rather than living
 in sexton's file on Jeff's laptop (Jeff, 5 Dec 2026).
 
-## What it holds (to write)
+## What it holds
 
 - **The HA token** of the tablet's own user (doc 07). Rotated yearly, or at
   once if the tablet is lost or taken.
@@ -15,6 +15,67 @@ in sexton's file on Jeff's laptop (Jeff, 5 Dec 2026).
 
 **Not secrets**: the APK signing certificate's fingerprint (doc 13), built
 into the app.
+
+## The tablet's Home Assistant credential: what the site makes
+
+The specification the site works from (Jeff, 6 Dec 2026). It is made in
+`../shrine-network`, through the site's loop (dry run, Jeff's yes, apply,
+read back, logged in `inventory/changes.md`), as the site's security
+proposal 3; this repository never makes or holds it. Names below are the
+proposed ones; the site may change them to fit its own, and says so here.
+
+**The user**
+
+| | |
+|---|---|
+| Display name | Kitchen tablet |
+| Username | `kitchen-tablet` |
+| Administrator | **no** |
+| Can only sign in from the local network | **yes** |
+| A person (Settings, People) | **none**: the tablet is not a person, so it never appears among people, presence or the maintainers (doc 09) |
+| Password | generated, 32 characters, kept in sexton as `HOMEASSISTANT_TABLET_PASSWORD`; used only to make the token, and never put on the tablet |
+
+**The token**
+
+| | |
+|---|---|
+| Kind | a long-lived access token, made **signed in as `kitchen-tablet`**, so it carries that user's rights and no more (a token made by the owner would be the owner's) |
+| Name in Home Assistant | `house-tablet (kitchen)` |
+| Lifetime | 10 years, as the site's own token; it is rotated yearly by the calendar (below), not by expiry, so a forgotten rotation never blanks the screen |
+| In sexton | `HOMEASSISTANT_TABLET_TOKEN`, site `../shrine-network`, stored by the tool straight from Home Assistant's answer, never printed or copied |
+| On the tablet | only this token, encrypted under a Keystore key (below) |
+
+The Home Assistant address is not a secret, and is already in the site's
+inventory; it goes on the tablet with the token (below), and is never in
+this repository.
+
+**Checked after it is made** (read only, under `sexton secret run`, as the
+site's loop reads back):
+
+1. `GET /api/` with the token answers 200, "API running".
+2. The websocket accepts it (`auth_ok`).
+3. An administrator's command is refused (for example, listing users),
+   which shows the user is not an admin.
+4. Long-term statistics can be read (`recorder/statistics_during_period`
+   for the water meter), which doc 07, open question 1, needs verified.
+5. A Done script can be called by it, checked on a test task or not at all
+   until the board is built: calling a real one marks a real job done.
+
+The results go in `inventory/changes.md`, and their answers to doc 07's
+question 1 come back here.
+
+**Put on the tablet** with the tablet on USB, Jeff's yes, by the command in
+"How configuration reaches the app" (below), the token read from sexton's
+fd 3 into adb's standard input, so it is never in a file or on a command
+line on the laptop. Not before the shell knows the setting (`ha_token`,
+`ha_url`): a setting the shell doesn't know is ignored.
+
+**Rotated** yearly, beside the site's own token (its proposal 8): a new
+token made the same way, stored as `HOMEASSISTANT_TABLET_TOKEN_NEW`, put on
+the tablet and checked ("Connected" on the screen), then the old one
+deleted in Home Assistant and the new one renamed in sexton. **Revoked at
+once** if the tablet is lost or taken: deleting the token in Home Assistant
+is enough, since the token can do anything a non-admin user can (doc 07).
 
 ## Configuration, beside the credentials
 
