@@ -187,7 +187,8 @@ What it taught:
 In order, each read back before the next:
 
 1. **The site's part** (`../shrine-network`, its loop): the tablet on the
-   Fathers' network with its address reserved (doc 03); the maintenance
+   Fathers' network (`make tablet-wifi`, the password from sexton; doc 03)
+   with its address reserved; the maintenance
    attributes and a test task (doc 08); the alert label and attributes on
    the first alert sensors (doc 09); the irrigation, heating and outdoor
    statistics (doc 10). The token goes on only after the network move.

@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# scripts/tablet-wifi --serial S --ssid NAME [--dry-run] PSK_FILE
+#
+# Joins a tablet to a Wi-Fi network over adb (docs/03): the app, as Device
+# Owner, adds the network and switches to it (Wifi.kt). Then it reads back
+# which network the tablet is on, for up to a minute.
+#
+# Run under sexton, so the Wi-Fi's password reaches it on fd 3 and nowhere
+# else (`make tablet-wifi`):
+#
+#   sexton secret run <the Wi-Fi's key> --site ../shrine-network \
+#       --reason "the kitchen tablet onto the Fathers' Wi-Fi" --timeout 2m -- \
+#       scripts/tablet-wifi --serial <adb serial> --ssid <name> /dev/fd/3
+#
+# Asked of Jeff each time it is run against the tablet (CLAUDE.md, "Who
+# does what"). The USB cable stays the way back if the network is wrong: adb
+# over USB doesn't care which Wi-Fi the tablet is on, and the network it
+# left stays saved, so Android goes back to it if the new one won't have it.
+#
+# Where the password goes: as the token does in scripts/tablet-config, into
+# adb shell's standard input as part of the one command run on the tablet;
+# never in a file or a command line here, never printed. The app hands it
+# to Android, which keeps it as it keeps one typed into Settings.
+set -euo pipefail
+# Bytes and ASCII ranges as the app counts them, whatever this machine's locale.
+export LC_ALL=C
+
+: "${ANDROID_HOME:=$HOME/Android/Sdk}"
+ADB="$ANDROID_HOME/platform-tools/adb"
+
+serial="" ssid="" dry=0 psk_file=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --serial) serial=$2; shift 2 ;;
+    --ssid) ssid=$2; shift 2 ;;
+    --dry-run) dry=1; shift ;;
+    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
+    -*) echo "tablet-wifi: unknown flag $1" >&2; exit 2 ;;
+    *) psk_file=$1; shift ;;
+  esac
+done
+
+fail() { echo "tablet-wifi: $*" >&2; exit 1; }
+
+[ -n "$serial" ] || fail "--serial is required: which device (adb devices)"
+[ -n "$ssid" ] || fail "--ssid is required: the network's name"
+[ -n "$psk_file" ] || fail "the password's file is required: /dev/fd/3 under sexton"
+
+# The checks the app makes (Wifi.refusal), made here first.
+[ "$(printf '%s' "$ssid" | wc -c)" -le 32 ] || fail "the network's name is longer than 32 bytes"
+[[ "$ssid" != *'"'* ]] || fail "the network's name has a double quote"
+psk=$(<"$psk_file")
+psk=${psk%$'\n'}
+[[ "$psk" =~ ^[\ -~]{8,63}$ ]] || fail "the password is not 8 to 63 printable characters"
+
+# Single-quoted for the tablet's shell: a quote inside becomes '\''.
+quote() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
+
+command="am broadcast -a io.github.jroedel.housetablet.CONFIG \
+-n 'io.github.jroedel.housetablet/.Config\$Receiver' \
+--es wifi_ssid $(quote "$ssid") --es wifi_psk $(quote "$psk")"
+
+if [ "$dry" = 1 ]; then
+  echo "am broadcast -a io.github.jroedel.housetablet.CONFIG -n 'io.github.jroedel.housetablet/.Config\$Receiver' --es wifi_ssid $(quote "$ssid") --es wifi_psk <${#psk} characters>"
+  exit 0
+fi
+
+state=$("$ADB" -s "$serial" get-state 2>/dev/null) || fail "no device $serial (adb devices)"
+[ "$state" = device ] || fail "$serial is $state, not ready"
+
+"$ADB" -s "$serial" logcat -c
+printf '%s\nexit\n' "$command" | "$ADB" -s "$serial" shell >/dev/null
+unset psk command
+
+echo "sent; reading which network the tablet is on, for up to a minute"
+added=0
+for _ in $(seq 1 30); do
+  sleep 2
+  log=$("$ADB" -s "$serial" logcat -d -s HouseWifi HouseConfig 2>/dev/null || true)
+  if grep -qE 'refused|would not' <<<"$log"; then
+    grep -oE '(HouseWifi|HouseConfig): .*' <<<"$log" | sed 's/^/  /'
+    fail "the tablet refused it"
+  fi
+  if [ "$added" = 0 ] && grep -q "added " <<<"$log"; then
+    grep -oE 'HouseWifi: .*' <<<"$log" | sed 's/^/  /'
+    added=1
+  fi
+  # "Wifi is connected to "<ssid>"", and the address, once it has one.
+  status=$("$ADB" -s "$serial" shell cmd wifi status 2>/dev/null || true)
+  if grep -qF "connected to \"$ssid\"" <<<"$status"; then
+    ip=$(grep -oE 'IP: /[0-9.]+' <<<"$status" | head -1 | cut -c6-)
+    if [ -n "$ip" ]; then
+      echo "  on $ssid at $ip"
+      echo "connected"
+      exit 0
+    fi
+  fi
+done
+[ "$added" = 1 ] || fail "no word from the app within a minute; read the log: adb -s $serial logcat -s HouseWifi HouseConfig"
+fail "added, but not on $ssid within a minute (a wrong password? out of reach?); Android goes back to the network it knew"

@@ -263,6 +263,19 @@ tablet-pin: ## Put the way out's PIN alone on a device, from sexton (SERIAL=)
 		--reason "the kitchen tablet's way-out PIN (make tablet-pin)" --timeout 2m -- \
 		scripts/tablet-config --serial "$(SERIAL)" --pin /dev/fd/3 $(screen_hours)
 
+# The tablet onto a Wi-Fi network (docs/03): the app joins it as Device
+# Owner, the password from sexton on fd 3 (PSK_KEY= names the key, which
+# Jeff puts there). Against the tablet only with Jeff's yes, each time.
+#
+#   make tablet-wifi SERIAL=<adb serial> SSID=<name> PSK_KEY=<sexton key>
+
+.PHONY: tablet-wifi
+tablet-wifi: ## Join a device to a Wi-Fi network, the password from sexton (SERIAL= SSID= PSK_KEY=)
+	@test -n "$(SERIAL)" -a -n "$(SSID)" -a -n "$(PSK_KEY)" || { echo "make tablet-wifi SERIAL=<adb serial> SSID=<name> PSK_KEY=<sexton key>"; exit 2; }
+	sexton secret run "$(PSK_KEY)" --site ../shrine-network \
+		--reason "the kitchen tablet onto the $(SSID) Wi-Fi (make tablet-wifi)" --timeout 2m -- \
+		scripts/tablet-wifi --serial "$(SERIAL)" --ssid "$(SSID)" /dev/fd/3
+
 # ---------------------------------------------------------------------------
 # The updater's test (docs/13, "The update test, in an emulator"): the app at
 # E2E_OLD installed as Device Owner, refusing four wrong releases and then
