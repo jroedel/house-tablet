@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>House tablet: the screens behind a calm Home</title>
+<meta name="viewport" content="width=1072">
+<!--
+  Second pass at the screens behind Home, 6 Dec 2026, after docs 05 to 15
+  were agreed. The first pass (mockups.html) drew Maintenance, Alerts and
+  Water and power before Home became calm and all blue, and before these
+  were decided: Done opens "Done today?" with Today, Another date and
+  Cancel (doc 05); the weather is on Home (doc 05); water comes first, then
+  electricity (doc 10); offline shows the last known state with its age,
+  never a wrong green (doc 05); Urgent shows over whatever screen is open
+  (doc 09).
+
+  One fork is drawn both ways: doc 06 puts the screens behind Home on the
+  brand's neutral, as lists; Home is now Shrine blue from edge to edge.
+  Maintenance is drawn on the neutral and on the blue, for Jeff to choose.
+
+  Invented data throughout: nothing here is the real house. ?only=<id>
+  shows one screen alone at the tablet's size, 1072 x 640 CSS pixels
+  (1340 x 800 on the Tab M9).
+-->
+<style>
+@font-face { font-family: "Ubuntu"; font-weight: 300; src: url(assets/fonts/Ubuntu-Light.ttf); }
+@font-face { font-family: "Ubuntu"; font-weight: 400; src: url(assets/fonts/Ubuntu-Regular.ttf); }
+@font-face { font-family: "Ubuntu"; font-weight: 500; src: url(assets/fonts/Ubuntu-Medium.ttf); }
+@font-face { font-family: "Inter"; font-weight: 400; src: url(assets/fonts/Inter-Regular.otf); }
+@font-face { font-family: "Inter"; font-weight: 500; src: url(assets/fonts/Inter-Medium.otf); }
+@font-face { font-family: "Inter"; font-weight: 600; src: url(assets/fonts/Inter-SemiBold.otf); }
+
+:root {
+  --blue: #293896;
+  --paper: #F2F2F2;
+  --white: #FFFFFF;
+  --ink: #231F20;
+  --ink-2: #4F4A52;                 /* secondary text: 7.6:1 on paper */
+  --rule: #D5D5DB;
+  --soft: rgba(255,255,255,.78);    /* secondary text on blue: 6.4:1 */
+  --hair: rgba(255,255,255,.20);
+  --attn: #F08A00;                  /* Attention on paper, with an ink "!" */
+  --attn-on-blue: #FFB21A;          /* Attention on blue: 6.9:1 */
+  --urgent: #C8102E;                /* red is for Urgent and nothing else */
+  --bar-quiet: #B9BFE0;             /* a tint of the Shrine, for "before" */
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+body { background: #55586a; font-family: "Inter", sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+body.gallery { padding: 40px; display: grid; gap: 48px; justify-content: center; }
+body.only { padding: 0; }
+body.only .screen:not(.shown), body.only figcaption { display: none; }
+figure { display: grid; gap: 12px; }
+figcaption { font: 500 18px/1.4 "Ubuntu", sans-serif; color: #fff; max-width: 1072px; }
+figcaption em { font-style: normal; color: #FFD36B; }
+
+.screen { width: 1072px; height: 640px; position: relative; overflow: hidden; background: var(--paper);
+          display: flex; flex-direction: column; }
+svg.g { width: 36px; height: 36px; flex: none; }
+
+/* ---------- Home (as home-calm.html), with the weather ---------- */
+
+.home { background: var(--blue); color: var(--white); display: block; }
+.home .mark { position: absolute; width: 700px; height: auto; left: -30px; top: 150px; opacity: .075; pointer-events: none; }
+.home .logo { position: absolute; left: 48px; top: 40px; height: 46px; width: auto; }
+.home .corner { position: absolute; right: 40px; top: 34px; height: 56px; padding: 0 20px 0 14px; border-radius: 28px;
+                display: flex; align-items: center; gap: 12px; font: 400 21px/1 "Ubuntu", sans-serif; color: var(--soft); }
+.home .corner svg { width: 30px; height: 30px; }
+.home .corner.off { background: rgba(255,255,255,.10); color: var(--white); }
+.home .clock { position: absolute; left: 48px; top: 172px; }
+.home .clock .time { font: 300 168px/0.9 "Ubuntu", sans-serif; letter-spacing: -4px; }
+.home .clock .date { font: 400 32px/1.2 "Ubuntu", sans-serif; margin-top: 20px; color: var(--soft); }
+/* The weather: one line under the date, the same voice, an icon to find it
+   by. A forecast, not a dashboard: the sky in a word, the high and the low. */
+.home .weather { display: flex; align-items: center; gap: 14px; margin-top: 18px; font: 400 28px/1.2 "Ubuntu", sans-serif; }
+.home .weather svg { width: 40px; height: 40px; }
+.home .weather .hl { color: var(--soft); }
+.home .side { position: absolute; right: 40px; top: 128px; bottom: 40px; width: 300px; padding-left: 36px;
+              border-left: 1px solid var(--hair); display: flex; flex-direction: column; gap: 26px; }
+.home .side .k { font: 400 19px/1.3 "Inter", sans-serif; color: var(--soft); }
+.home .side .v { font: 300 46px/1.05 "Ubuntu", sans-serif; margin-top: 4px; }
+.home .side .v small { font-size: 22px; font-weight: 400; margin-left: 6px; }
+.home .side .c { font: 400 18px/1.35 "Inter", sans-serif; color: var(--soft); margin-top: 6px; }
+.home .side .muted .v { font-size: 26px; color: var(--soft); font-weight: 400; }
+.home .ways { position: absolute; left: 48px; bottom: 40px; display: flex; gap: 14px; }
+.home .ways a { height: 56px; padding: 0 26px; border-radius: 28px; border: 1.5px solid rgba(255,255,255,.38);
+                font: 400 22px/53px "Ubuntu", sans-serif; }
+/* Offline: what was known, and how old it is. Never a tick it can't vouch for. */
+.home.stale .side .v, .home.stale .weather { opacity: .62; }
+.home .age { font: 400 17px/1.3 "Inter", sans-serif; color: var(--soft); margin-top: 4px; }
+
+/* ---------- The bar every other screen has ---------- */
+
+.bar { height: 84px; flex: none; background: var(--blue); color: var(--white);
+       display: flex; align-items: center; gap: 22px; padding: 0 36px 0 20px; }
+.bar .back { height: 58px; padding: 0 26px 0 16px; border-radius: 29px; background: rgba(255,255,255,.14);
+             font: 500 25px/58px "Ubuntu", sans-serif; display: inline-flex; align-items: center; gap: 6px; }
+.bar .back::before { content: "‹"; font: 300 44px/1 "Ubuntu", sans-serif; margin-top: -6px; }
+.bar h1 { font: 400 34px/1 "Ubuntu", sans-serif; }
+.bar .aside { margin-left: auto; height: 58px; padding: 0 26px; border-radius: 29px; border: 1.5px solid rgba(255,255,255,.38);
+              font: 400 23px/55px "Ubuntu", sans-serif; }
+.bar .time { font: 300 34px/1 "Ubuntu", sans-serif; margin-left: 8px; }
+.bar h1 + .time { margin-left: auto; }
+
+.body { flex: 1; padding: 4px 48px 18px; overflow: hidden; }
+.body h2 { font: 500 21px/1.2 "Ubuntu", sans-serif; color: var(--ink-2); margin: 18px 0 2px; display: flex; gap: 12px; align-items: baseline; }
+.body h2 .sum { font: 400 18px/1.2 "Inter", sans-serif; }
+
+/* ---------- Maintenance ---------- */
+
+.row { display: grid; grid-template-columns: 36px 1fr auto; column-gap: 22px; align-items: center;
+       padding: 11px 0; border-bottom: 1px solid var(--rule); }
+.row .name { font: 400 28px/1.2 "Ubuntu", sans-serif; }
+.row .meta { font: 400 19px/1.4 "Inter", sans-serif; color: var(--ink-2); margin-top: 3px; }
+.row .meta strong { font-weight: 600; color: var(--ink); }
+.done { height: 56px; min-width: 128px; padding: 0 28px; border-radius: 28px; border: 2px solid var(--blue);
+        font: 500 24px/52px "Ubuntu", sans-serif; color: var(--blue); background: var(--white); text-align: center; }
+.row.ok .name { color: var(--ink-2); }
+.row.ok .done { border-color: var(--rule); color: var(--ink-2); background: transparent; }
+
+/* The same on the blue: one ground from Home to the list. */
+.screen.on-blue { background: var(--blue); color: var(--white); }
+.on-blue .bar { background: transparent; border-bottom: 1px solid var(--hair); }
+.on-blue .body h2 { color: var(--soft); }
+.on-blue .row { border-bottom-color: var(--hair); }
+.on-blue .row .meta { color: var(--soft); }
+.on-blue .row .meta strong { color: var(--white); }
+.on-blue .done { background: transparent; border-color: rgba(255,255,255,.75); color: var(--white); }
+.on-blue .row.ok .name { color: var(--soft); }
+.on-blue .row.ok .done { border-color: var(--hair); color: var(--soft); }
+
+/* ---------- The Done sheet ---------- */
+
+.scrim { position: absolute; inset: 0; background: rgba(22, 27, 66, .58); display: grid; place-items: center; }
+.sheet { width: 640px; background: var(--white); border-radius: 18px; padding: 34px 40px 30px; color: var(--ink); }
+.sheet h2 { font: 500 36px/1.15 "Ubuntu", sans-serif; }
+.sheet .how { font: 400 21px/1.5 "Inter", sans-serif; margin-top: 12px; }
+.sheet .last { font: 400 19px/1.4 "Inter", sans-serif; color: var(--ink-2); margin-top: 8px; }
+.sheet .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 26px; }
+.sheet .primary { grid-column: 1 / -1; height: 76px; border-radius: 38px; background: var(--blue); color: var(--white);
+                  font: 500 30px/76px "Ubuntu", sans-serif; text-align: center; }
+.sheet .secondary { height: 60px; border-radius: 30px; border: 2px solid var(--blue); color: var(--blue);
+                    font: 500 24px/56px "Ubuntu", sans-serif; text-align: center; }
+.sheet .secondary.plain { border-color: var(--rule); color: var(--ink-2); }
+.days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 22px; }
+.days button { height: 74px; border-radius: 14px; border: 2px solid var(--rule); text-align: left; padding: 0 18px;
+               font: 500 23px/1.15 "Ubuntu", sans-serif; color: var(--ink); }
+.days button small { display: block; font: 400 17px/1.3 "Inter", sans-serif; color: var(--ink-2); margin-top: 2px; }
+.sheet .note { font: 400 18px/1.45 "Inter", sans-serif; color: var(--ink-2); margin-top: 16px; }
+
+/* ---------- The log ---------- */
+
+.log { display: grid; grid-template-columns: 170px 1fr auto; column-gap: 24px; align-items: baseline;
+       padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.log .d { font: 500 21px/1.3 "Inter", sans-serif; }
+.log .t { font: 400 26px/1.25 "Ubuntu", sans-serif; }
+.log .r { font: 400 19px/1.3 "Inter", sans-serif; color: var(--ink-2); }
+.foot { font: 400 18px/1.4 "Inter", sans-serif; color: var(--ink-2); margin-top: 14px; }
+
+/* ---------- Alerts ---------- */
+
+.row.now { padding: 16px 0; align-items: start; grid-template-columns: 40px 1fr auto; }
+.row.now svg.g { width: 40px; height: 40px; }
+.row.now .name { font-size: 29px; }
+.row.now .check { font: 400 21px/1.45 "Inter", sans-serif; margin-top: 6px; max-width: 640px; }
+.row.now .when { font: 400 19px/1.4 "Inter", sans-serif; color: var(--ink-2); text-align: right; padding-top: 6px; }
+.row.past { padding: 10px 0; grid-template-columns: 40px 1fr auto; }
+.row.past .name { font-size: 23px; color: var(--ink-2); }
+.row.past .when { font: 400 19px/1.4 "Inter", sans-serif; color: var(--ink-2); }
+.row.past svg.g { width: 28px; height: 28px; justify-self: center; }
+
+/* ---------- Water and power ---------- */
+
+.wp { display: grid; grid-template-columns: 600px 1fr; height: 100%; }
+.wp > div + div { border-left: 1px solid var(--rule); padding-left: 36px; margin-left: 36px; }
+.wp h2 { margin-top: 14px; }
+.hero { display: flex; align-items: baseline; gap: 12px; margin-top: 4px; }
+.hero .n { font: 300 60px/1 "Ubuntu", sans-serif; letter-spacing: -1px; }
+.hero .u { font: 400 23px/1.2 "Ubuntu", sans-serif; }
+.split { display: flex; gap: 30px; margin-top: 8px; font: 400 19px/1.35 "Inter", sans-serif; color: var(--ink-2); }
+.split b { font: 500 21px/1 "Ubuntu", sans-serif; color: var(--ink); margin-right: 6px; }
+/* The month so far against itself: three bars, one hue. This month is the
+   Shrine blue; the two before are its tint. Labels and values in ink, so
+   the colour only says "this one". */
+.cmp { margin-top: 16px; display: grid; grid-template-columns: 196px 1fr; row-gap: 8px; align-items: center; }
+.cmp .l { font: 400 18px/1.25 "Inter", sans-serif; color: var(--ink-2); }
+.cmp .l.this { color: var(--ink); font-weight: 600; }
+.cmp .track { display: flex; align-items: center; gap: 10px; }
+.cmp .b { height: 24px; border-radius: 0 4px 4px 0; background: var(--bar-quiet); }
+.cmp .b.this { background: var(--blue); }
+.cmp .v { font: 400 20px/1 "Ubuntu", sans-serif; }
+.day { margin-top: 16px; }
+.day h3 { font: 500 19px/1.2 "Ubuntu", sans-serif; display: flex; justify-content: space-between; }
+.day h3 span { font: 400 17px/1.2 "Inter", sans-serif; color: var(--ink-2); }
+.day .plot { margin-top: 8px; height: 70px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid #B9B9C2; }
+.day .plot .h { flex: 1; display: flex; flex-direction: column-reverse; gap: 2px; }
+.day .plot i { display: block; background: var(--blue); min-height: 2px; }
+.day .plot i.irr { background: var(--bar-quiet); }
+.day .plot .h > i:last-child { border-radius: 4px 4px 0 0; }
+.day .axis { position: relative; height: 20px; font: 400 15px/1 "Inter", sans-serif; color: var(--ink-2); margin-top: 6px; }
+.day .axis span { position: absolute; top: 0; }
+.day .key { display: flex; gap: 18px; font: 400 15px/1 "Inter", sans-serif; color: var(--ink-2); margin-top: 2px; }
+.day .key i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; background: var(--blue); margin-right: 6px; vertical-align: -1px; }
+.day .key i.irr { background: var(--bar-quiet); }
+.right .stat { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; }
+.right .stat .n { font: 300 50px/1 "Ubuntu", sans-serif; }
+.right .stat .u { font: 400 21px/1.2 "Ubuntu", sans-serif; }
+.right .say { font: 400 19px/1.45 "Inter", sans-serif; color: var(--ink-2); margin-top: 8px; }
+.right hr { border: 0; border-top: 1px solid var(--rule); margin: 18px 0 4px; }
+.right .empty { font: 400 20px/1.45 "Inter", sans-serif; color: var(--ink-2); margin-top: 6px; }
+
+/* ---------- Urgent over another screen ---------- */
+
+.urgent-band { flex: none; height: 150px; background: var(--urgent); color: var(--white);
+               display: grid; grid-template-columns: 84px 1fr auto; column-gap: 26px; align-items: center; padding: 0 40px 0 44px;
+               }
+.urgent-band svg { width: 84px; height: 84px; animation: beat 2.4s ease-in-out infinite; }
+.urgent-band .t { font: 400 44px/1.1 "Ubuntu", sans-serif; }
+.urgent-band .c { font: 400 23px/1.35 "Inter", sans-serif; margin-top: 8px; opacity: .95; }
+.urgent-band a { height: 70px; padding: 0 36px; border-radius: 35px; background: var(--white); color: var(--urgent);
+                 font: 500 27px/70px "Ubuntu", sans-serif; }
+@keyframes beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .urgent-band svg { animation: none; } }
+
+/* The column's left edge (Jeff, 6 Dec 2026): the logo image has 2.35px of
+   transparent margin, the weather icon 1.6px of inset; the texts are moved
+   by script, by their first character's side bearing. */
+.logo { margin-left: -2.35px; }
+.weather svg { margin-left: -1.6px; }
+</style>
+</head>
+<body class="gallery">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="g-ok" viewBox="0 0 40 40">
+    <circle cx="20" cy="20" r="17.5" fill="none" stroke="currentColor" stroke-width="2.5"/>
+    <path d="M12.5 20.5l5 5 10-11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="g-well" viewBox="0 0 40 40">
+    <circle cx="20" cy="20" r="19" fill="#0F8A6E"/>
+    <path d="M11.5 20.5l6 6 11-12.5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="g-attn" viewBox="0 0 40 40">
+    <path d="M20 3.5c1.3 0 2.4.7 3 1.8l15 26.5c1.3 2.3-.4 5.2-3 5.2H5c-2.6 0-4.3-2.9-3-5.2l15-26.5c.6-1.1 1.7-1.8 3-1.8z" fill="#F08A00" stroke="#231F20" stroke-opacity=".35" stroke-width="1"/>
+    <rect x="18" y="13" width="4" height="12" rx="2" fill="#231F20"/>
+    <circle cx="20" cy="30" r="2.4" fill="#231F20"/>
+  </symbol>
+  <symbol id="g-attn-blue" viewBox="0 0 40 40">
+    <path d="M20 3.5c1.3 0 2.4.7 3 1.8l15 26.5c1.3 2.3-.4 5.2-3 5.2H5c-2.6 0-4.3-2.9-3-5.2l15-26.5c.6-1.1 1.7-1.8 3-1.8z" fill="#FFB21A"/>
+    <rect x="18" y="13" width="4" height="12" rx="2" fill="#231F20"/>
+    <circle cx="20" cy="30" r="2.4" fill="#231F20"/>
+  </symbol>
+  <symbol id="g-info" viewBox="0 0 40 40">
+    <circle cx="20" cy="20" r="17.5" fill="none" stroke="currentColor" stroke-width="3"/>
+    <circle cx="20" cy="12.5" r="2.4" fill="currentColor"/>
+    <rect x="18.2" y="17" width="3.6" height="12" rx="1.8" fill="currentColor"/>
+  </symbol>
+  <symbol id="g-urgent" viewBox="0 0 40 40">
+    <path d="M13 2h14l11 11v14L27 38H13L2 27V13z" fill="#fff"/>
+    <path d="M13.8 4.6h12.4l9.2 9.2v12.4l-9.2 9.2H13.8l-9.2-9.2V13.8z" fill="#C8102E"/>
+    <rect x="18" y="10" width="4" height="14" rx="2" fill="#fff"/>
+    <circle cx="20" cy="29.5" r="2.6" fill="#fff"/>
+  </symbol>
+  <symbol id="g-sun-cloud" viewBox="0 0 40 40">
+    <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+      <circle cx="15" cy="15" r="6"/>
+      <path d="M15 3v3M15 24v3M3 15h3M24 15h3M6.5 6.5l2.1 2.1M21.4 21.4l2.1 2.1M6.5 23.5l2.1-2.1M21.4 8.6l2.1-2.1"/>
+      <path d="M17 34h15a6 6 0 0 0 0-12 8 8 0 0 0-14.6 3A5 5 0 0 0 17 34z" fill="#293896"/>
+    </g>
+  </symbol>
+  <symbol id="g-unplugged" viewBox="0 0 40 40">
+    <g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 32l6-6M26 14l6-6M12 18l10 10M18 12l10 10"/>
+      <path d="M12 18l-2 2a6 6 0 0 0 8.5 8.5l2-2M28 22l2-2a6 6 0 0 0-8.5-8.5l-2 2"/>
+    </g>
+  </symbol>
+</svg>
+
+<template id="side">
+  <div class="side">
+    <a href="#water">
+      <p class="k">Water this month</p>
+      <p class="v">2,870<small>gallons</small></p>
+      <p class="c">6% less than last month so far</p>
+    </a>
+    <a href="#water">
+      <p class="k">Heating this month</p>
+      <p class="v">14<small>hours</small></p>
+    </a>
+    <a class="muted" href="#water">
+      <p class="k">Power this month</p>
+      <p class="v">Not connected yet</p>
+    </a>
+  </div>
+</template>
+
+<!-- 1. Home, with the weather. -->
+<figure>
+<figcaption>Home, with the weather (doc 05, now in the first version): one line under the date, the sky in a word and an icon, the day's high and low.</figcaption>
+<section class="screen home" id="home-weather">
+  <img class="mark" src="assets/isotype-mask.png" alt="">
+  <img class="logo" src="assets/schoenstatt-fathers-horizontal-negative.png" alt="Schoenstatt Fathers">
+  <a class="corner" href="#alerts"><svg><use href="#g-ok"/></svg>All well</a>
+  <div class="clock">
+    <p class="time" data-ink>10:42</p>
+    <p class="date" data-ink>Saturday, 5 December</p>
+    <p class="weather"><svg><use href="#g-sun-cloud"/></svg>Partly cloudy <span class="hl">high 64°, low 41°</span></p>
+  </div>
+  <div data-side></div>
+  <nav class="ways"><a href="#maintenance">Maintenance</a><a href="#alerts">Alerts</a></nav>
+</section>
+</figure>
+
+<!-- 2. Home, Home Assistant out of reach. -->
+<figure>
+<figcaption>Home when Home Assistant can't be reached (doc 05): the corner says so in plain words, the numbers fade and carry their age, and there is no "All well". The clock keeps time on its own.</figcaption>
+<section class="screen home stale" id="home-offline">
+  <img class="mark" src="assets/isotype-mask.png" alt="">
+  <img class="logo" src="assets/schoenstatt-fathers-horizontal-negative.png" alt="Schoenstatt Fathers">
+  <a class="corner off" href="#alerts"><svg><use href="#g-unplugged"/></svg>Can't reach Home Assistant</a>
+  <div class="clock">
+    <p class="time" data-ink>10:42</p>
+    <p class="date" data-ink>Saturday, 5 December</p>
+    <p class="weather"><svg><use href="#g-sun-cloud"/></svg>Partly cloudy <span class="hl">high 64°, low 41°</span></p>
+  </div>
+  <div class="side">
+    <div>
+      <p class="k">Water this month</p>
+      <p class="v">2,870<small>gallons</small></p>
+      <p class="age">As of 9:15 this morning</p>
+    </div>
+    <div>
+      <p class="k">Heating this month</p>
+      <p class="v">14<small>hours</small></p>
+      <p class="age">As of 9:15 this morning</p>
+    </div>
+    <div class="muted">
+      <p class="k">Power this month</p>
+      <p class="v">Not connected yet</p>
+    </div>
+  </div>
+  <nav class="ways"><a href="#maintenance">Maintenance</a><a href="#alerts">Alerts</a></nav>
+</section>
+</figure>
+
+<!-- 3. Maintenance, on the neutral. -->
+<figure>
+<figcaption><em>Choice A.</em> Maintenance on the brand's neutral, as doc 06 decided: by room, worst first, Done on each. Overdue is amber with its triangle; due soon has no colour; a job that's fine is quieter still.</figcaption>
+<section class="screen" id="maintenance">
+  <header class="bar">
+    <a class="back" href="#home-weather">Home</a>
+    <h1>Maintenance</h1>
+    <a class="aside" href="#log">What was done</a>
+    <span class="time">10:42</span>
+  </header>
+  <div class="body">
+    <h2>Laundry <span class="sum">2 overdue</span></h2>
+    <div class="row">
+      <svg class="g"><use href="#g-attn"/></svg>
+      <div><p class="name">Dryer lint housing</p><p class="meta"><strong>9 days overdue.</strong> Last done 26 October.</p></div>
+      <button class="done">Done</button>
+    </div>
+    <div class="row">
+      <svg class="g"><use href="#g-attn"/></svg>
+      <div><p class="name">Washer clean</p><p class="meta"><strong>2 days overdue.</strong> Last done 3 November.</p></div>
+      <button class="done">Done</button>
+    </div>
+    <div class="row" style="color: var(--ink-2)">
+      <svg class="g"><use href="#g-info"/></svg>
+      <div><p class="name" style="color: var(--ink)">Dryer deep clean</p><p class="meta">Due Saturday 12 December. Last done 12 June.</p></div>
+      <button class="done">Done</button>
+    </div>
+    <h2>Utility <span class="sum">all done</span></h2>
+    <div class="row ok" style="color: var(--ink-2)">
+      <svg class="g"><use href="#g-ok"/></svg>
+      <div><p class="name">Water heater flush</p><p class="meta">Next due 14 January. Last done 14 January.</p></div>
+      <button class="done">Done</button>
+    </div>
+  </div>
+</section>
+</figure>
+
+<!-- 4. Maintenance, on the blue. -->
+<figure>
+<figcaption><em>Choice B.</em> The same list on Shrine blue, one ground from Home to every screen. Calmer as a whole, a little less crisp up close.</figcaption>
+<section class="screen on-blue" id="maintenance-blue">
+  <header class="bar">
+    <a class="back" href="#home-weather">Home</a>
+    <h1>Maintenance</h1>
+    <a class="aside" href="#log">What was done</a>
+    <span class="time">10:42</span>
+  </header>
+  <div class="body">
+    <h2>Laundry <span class="sum">2 overdue</span></h2>
+    <div class="row">
+      <svg class="g"><use href="#g-attn-blue"/></svg>
+      <div><p class="name">Dryer lint housing</p><p class="meta"><strong>9 days overdue.</strong> Last done 26 October.</p></div>
+      <button class="done">Done</button>
+    </div>
+    <div class="row">
+      <svg class="g"><use href="#g-attn-blue"/></svg>
+      <div><p class="name">Washer clean</p><p class="meta"><strong>2 days overdue.</strong> Last done 3 November.</p></div>
+      <button class="done">Done</button>
+    </div>
+    <div class="row" style="color: var(--soft)">
+      <svg class="g"><use href="#g-info"/></svg>
+      <div><p class="name">Dryer deep clean</p><p class="meta">Due Saturday 12 December. Last done 12 June.</p></div>
+      <button class="done">Done</button>
+    </div>
+    <h2>Utility <span class="sum">all done</span></h2>
+    <div class="row ok" style="color: var(--soft)">
+      <svg class="g"><use href="#g-ok"/></svg>
+      <div><p class="name">Water heater flush</p><p class="meta">Next due 14 January. Last done 14 January.</p></div>
+      <button class="done">Done</button>
+    </div>
+  </div>
+</section>
+</figure>
+
+<!-- 5. Done today? -->
+<figure>
+<figcaption>Done opens a question, never records by itself (doc 05): Done today is the big one; another date and Cancel beside it. A sleeve that brushes Done records nothing.</figcaption>
+<section class="screen" id="done">
+  <header class="bar">
+    <a class="back" href="#home-weather">Home</a>
+    <h1>Maintenance</h1>
+    <a class="aside" href="#log">What was done</a>
+    <span class="time">10:42</span>
+  </header>
+  <div class="body"></div>
+  <div class="scrim">
+    <div class="sheet">
+      <h2>Washer clean: done today?</h2>
+      <p class="how">Run the empty washer on its cleaning cycle with a washer-cleaning tablet, then wipe the door seal and the soap drawer.</p>
+      <p class="last">Last done 3 November.</p>
+      <div class="actions">
+        <button class="primary">Done today</button>
+        <button class="secondary">Another date</button>
+        <button class="secondary plain">Cancel</button>
+      </div>
+    </div>
+  </div>
+</section>
+</figure>
+
+<!-- 6. Another date. -->
+<figure>
+<figcaption>Another date: the last week as big buttons, and earlier for anything older. A date before the last one goes in the log but never moves "last done" back (doc 05).</figcaption>
+<section class="screen" id="another-date">
+  <header class="bar">
+    <a class="back" href="#home-weather">Home</a>
+    <h1>Maintenance</h1>
+    <a class="aside" href="#log">What was done</a>
+    <span class="time">10:42</span>
+  </header>
+  <div class="body"></div>
+  <div class="scrim">
+    <div class="sheet">
+      <h2>Washer clean: done when?</h2>
+      <div class="days">
+        <button>Yesterday<small>4 December</small></button>
+        <button>Thursday<small>3 December</small></button>
+        <button>Wednesday<small>2 December</small></button>
+        <button>Tuesday<small>1 December</small></button>
+        <button>Monday<small>30 November</small></button>
+        <button>Earlier<small>Pick a date</small></button>
+      </div>
+      <p class="note">A date before 3 November is kept in the log, and "last done" stays 3 November.</p>
+      <div class="actions" style="grid-template-columns: 1fr; margin-top: 18px">
+        <button class="secondary plain">Cancel</button>
+      </div>
+    </div>
+  </div>
+</section>
+</figure>
+
+<!-- 7. What was done. -->
+<figure>
+<figcaption>What was done: the log, newest first, read from Home Assistant. Nothing on the tablet can clear it (doc 08).</figcaption>
+<section class="screen" id="log">
+  <header class="bar">
+    <a class="back" href="#maintenance">Maintenance</a>
+    <h1>What was done</h1>
+    <span class="time">10:42</span>
+  </header>
+  <div class="body">
+    <div class="log"><p class="d">1 December</p><p class="t">Dryer exhaust hose and duct</p><p class="r">Laundry</p></div>
+    <div class="log"><p class="d">3 November</p><p class="t">Washer clean</p><p class="r">Laundry</p></div>
+    <div class="log"><p class="d">26 October</p><p class="t">Dryer lint housing</p><p class="r">Laundry</p></div>
+    <div class="log"><p class="d">2 October</p><p class="t">Washer clean</p><p class="r">Laundry</p></div>
+    <div class="log"><p class="d">12 June</p><p class="t">Dryer deep clean</p><p class="r">Laundry</p></div>
+    <div class="log"><p class="d">14 January</p><p class="t">Water heater flush</p><p class="r">Utility</p></div>
+    <p class="foot">Kept in Home Assistant. Earlier entries further down.</p>
+  </div>
+</section>
+</figure>
+
+<!-- 8. Alerts. -->
+<figure>
+<figcaption>Alerts: what needs seeing to now, each with what to check and since when; below, what cleared in the last days, quiet and grey. No acknowledging in the first version: an alert leaves when its cause does (doc 09).</figcaption>
+<section class="screen" id="alerts">
+  <header class="bar">
+    <a class="back" href="#home-weather">Home</a>
+    <h1>Alerts</h1>
+    <span class="time">10:42</span>
+  </header>
+  <div class="body">
+    <h2>To see to</h2>
+    <div class="row now">
+      <svg class="g"><use href="#g-attn"/></svg>
+      <div>
+        <p class="name">Freeze likely Tuesday night</p>
+        <p class="check">A low of 30° is forecast. Drip a faucet at the far end of the house, and cover the hose bibs on Tuesday afternoon.</p>
+      </div>
+      <p class="when">Since this morning</p>
+    </div>
+    <div class="row now">
+      <svg class="g"><use href="#g-attn"/></svg>
+      <div>
+        <p class="name">Two maintenance jobs are overdue</p>
+        <p class="check">Dryer lint housing and washer clean.</p>
+      </div>
+      <a class="done" href="#maintenance">See them</a>
+    </div>
+    <h2>Cleared lately</h2>
+    <div class="row past" style="color: var(--ink-2)">
+      <svg class="g"><use href="#g-info"/></svg>
+      <p class="name">The upstairs thermostat answers again</p>
+      <p class="when">Thursday, 4:15 p.m.</p>
+    </div>
+    <div class="row past" style="color: var(--ink-2)">
+      <svg class="g"><use href="#g-info"/></svg>
+      <p class="name">Water at the air handler: the drain pan is dry</p>
+      <p class="when">Tuesday, 7:40 a.m.</p>
+    </div>
+  </div>
+</section>
+</figure>
+
+<!-- 9. Water and power. -->
+<figure>
+<figcaption>Water and power, water first (doc 10): the month so far against last month and last year by the same day, indoor and irrigation apart, about what it costs, and yesterday hour by hour. Heating as run time until the rating exists; power waits for the utility.</figcaption>
+<section class="screen" id="water">
+  <header class="bar">
+    <a class="back" href="#home-weather">Home</a>
+    <h1>Water and power</h1>
+    <span class="time">10:42</span>
+  </header>
+  <div class="body">
+    <div class="wp">
+      <div>
+        <h2>Water, 1 to 5 December</h2>
+        <div class="hero"><span class="n">2,870</span><span class="u">gallons, about $31</span></div>
+        <div class="split"><span><b>2,310</b>indoor</span><span><b>560</b>irrigation</span></div>
+        <div class="cmp">
+          <p class="l this">This month</p><div class="track"><i class="b this" style="width: 300px"></i><span class="v">2,870</span></div>
+          <p class="l">Last month, by the 5th</p><div class="track"><i class="b" style="width: 319px"></i><span class="v">3,050</span></div>
+          <p class="l">Last year, by the 5th</p><div class="track"><i class="b" style="width: 307px"></i><span class="v">2,940</span></div>
+        </div>
+        <div class="day">
+          <h3>Yesterday, hour by hour <span>Last reading 6:00 a.m.</span></h3>
+          <div class="plot" id="plot"></div>
+          <div class="axis"><span style="left:0">midnight</span><span style="left:23.5%">6 a.m.</span><span style="left:48%">noon</span><span style="left:73%">6 p.m.</span></div>
+          <div class="key"><span><i></i>Indoor</span><span><i class="irr"></i>Irrigation</span></div>
+        </div>
+      </div>
+      <div class="right">
+        <h2>Heating this month</h2>
+        <div class="stat"><span class="n">14</span><span class="u">hours</span></div>
+        <p class="say">On 68 degree-days of cold. A rating against the house's usual comes once there's a year to compare with.</p>
+        <hr>
+        <h2>Power</h2>
+        <p class="empty">Not connected yet. Daily use and cost show here once the electric utility's account is linked.</p>
+      </div>
+    </div>
+  </div>
+</section>
+</figure>
+
+<!-- 10. Urgent, over whatever is open. -->
+<figure>
+<figcaption>Urgent over another screen (doc 09): the red comes in at the top of whatever was open, with what to check and one button, and pushes the screen down rather than covering it. It stays until the cause clears.</figcaption>
+<section class="screen" id="urgent-over">
+  <div class="urgent-band">
+    <svg><use href="#g-urgent"/></svg>
+    <div>
+      <p class="t">Water at the air handler</p>
+      <p class="c">Check the drain pan in the attic now. Since 10:39 a.m.</p>
+    </div>
+    <a href="#alerts">What to do</a>
+  </div>
+  <header class="bar">
+    <a class="back" href="#home-weather">Home</a>
+    <h1>Maintenance</h1>
+    <span class="time">10:42</span>
+  </header>
+  <div class="body">
+    <h2>Laundry <span class="sum">2 overdue</span></h2>
+    <div class="row"><svg class="g"><use href="#g-attn"/></svg><div><p class="name">Dryer lint housing</p><p class="meta"><strong>9 days overdue.</strong> Last done 26 October.</p></div><button class="done">Done</button></div>
+    <div class="row"><svg class="g"><use href="#g-attn"/></svg><div><p class="name">Washer clean</p><p class="meta"><strong>2 days overdue.</strong> Last done 3 November.</p></div><button class="done">Done</button></div>
+    <div class="row"><svg class="g"><use href="#g-info"/></svg><div><p class="name">Dryer deep clean</p><p class="meta">Due Saturday 12 December.</p></div><button class="done">Done</button></div>
+    <div class="row"><svg class="g"><use href="#g-ok"/></svg><div><p class="name">Water heater flush</p><p class="meta">Next due 14 January.</p></div><button class="done">Done</button></div>
+  </div>
+</section>
+</figure>
+
+<script>
+  for (const slot of document.querySelectorAll("[data-side]"))
+    slot.replaceWith(document.getElementById("side").content.cloneNode(true));
+
+  // Yesterday's water, invented: a quiet night, a morning, the irrigation
+  // at dawn, an evening. Gallons per hour.
+  const indoor = [1,0,0,0,0,2,14,22,16,9,6,8,11,7,5,6,9,14,19,15,10,7,4,2];
+  const irr    = [0,0,0,0,0,48,52,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+  const plot = document.getElementById("plot"), peak = 70;
+  indoor.forEach((v, h) => {
+    const col = document.createElement("div");
+    col.className = "h";
+    col.title = `${h}:00, ${v} gallons indoor` + (irr[h] ? `, ${irr[h]} irrigation` : "");
+    for (const [n, cls] of [[v, ""], [irr[h], "irr"]]) {
+      if (!n) continue;
+      const i = document.createElement("i");
+      i.className = cls;
+      i.style.height = Math.max(2, Math.round((n / peak) * 66)) + "px";
+      col.append(i);
+    }
+    plot.append(col);
+  });
+
+  // One left edge for Home's column: logo, time, date, weather and the
+  // Maintenance button (Jeff, 6 Dec 2026). Their boxes all start at 48px,
+  // but a glyph's ink starts a little to the right of its box, by an amount
+  // that changes with the character: a "1" in Ubuntu Light at 168px starts
+  // 18px in, a "9" 11px. So each text is moved left by its first
+  // character's own side bearing, measured by the browser.
+  const inkCanvas = document.createElement("canvas").getContext("2d");
+  function alignInk(el) {
+    const text = el.textContent.trim();
+    if (!text) return;
+    const cs = getComputedStyle(el);
+    inkCanvas.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    el.style.marginLeft = `${inkCanvas.measureText(text[0]).actualBoundingBoxLeft}px`;
+  }
+  document.fonts.ready.then(() => document.querySelectorAll("[data-ink]").forEach(alignInk));
+
+  const only = new URLSearchParams(location.search).get("only");
+  if (only) { document.body.className = "only"; document.getElementById(only)?.classList.add("shown"); }
+</script>
+</body>
+</html>
