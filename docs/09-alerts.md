@@ -111,11 +111,23 @@ its change loop (`shrine-network`), one kind of alert at a time.
 ## Open questions
 
 1. **Who gets Urgent on their phone**: Jeff only, or every Father with the
-   app?
+   app? (Jeff's to answer. It is Home Assistant's notification, the site's
+   work; the tablet doesn't send it.)
 2. **Does the tablet make a sound for Urgent**, and at night too? A sound
    in an empty kitchen at 3 a.m. helps nobody; the phone alarm is what
-   wakes someone.
+   wakes someone. **Proposed:** one chime when an Urgent alert begins,
+   during the hours the screen is on, and never repeated; silent at night,
+   when the screen wakes but the phone is what wakes a person. A chime that
+   repeats in an empty kitchen gets the tablet unplugged.
 3. **Can a Father acknowledge an alert on the tablet** ("I've seen it"), and
-   does that hide it, or only mark who saw it?
+   does that hide it, or only mark who saw it? **Proposed:** not in the
+   first version. It would be the tablet's second write to Home Assistant,
+   after Done, and doc 07 allows only Done; and an alert that a touch hides
+   is still a burst pipe. An alert leaves the screen when its sensor
+   clears, and stays in "cleared in the last days".
 4. **The thresholds of the planned water alerts** (how heavy is a burst, how
    much flow is "all night"), to set from the meter's own history (doc 10).
+   **Proposed:** from the history since 2020: the highest hour of ordinary
+   indoor use, and the lowest night-time flow on nights nobody was up, give
+   a first threshold each, proposed with their numbers in the site's loop.
+   The sensors are Home Assistant's; the tablet only shows them.

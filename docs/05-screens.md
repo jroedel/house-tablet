@@ -1,6 +1,6 @@
 # 05 — Screens
 
-Status: outline.
+Status: drafting.
 
 Our own screens (Jeff, 5 Dec 2026), drawn by the Go local web app (doc 02)
 from Home Assistant's data (doc 07). This doc decides what is on them and
@@ -56,5 +56,21 @@ Short, plain, in English; the job's own description shown with it (from
 ## Open questions
 
 1. English only, or Spanish and German as well for some Fathers?
-2. Who can press Done: anyone at the tablet?
-3. Is a confirmation needed before Done is recorded?
+   **Proposed:** English only in the first version. The words live in the
+   templates, one place, so a second language is a later pull request and
+   costs the first version nothing; the screens are mostly numbers, times
+   and a few short words, which carry across languages better than
+   sentences do.
+2. Who can press Done: anyone at the tablet? **Proposed:** yes. The tablet
+   is in the Fathers' own kitchen, and whoever cleaned the lint housing is
+   the one standing there. Home Assistant records it as done by the
+   tablet's user; the log says when, not who, and a name to pick from would
+   be one more step for no use the board has.
+3. Is a confirmation needed before Done is recorded? **Proposed:** the
+   date choice is the confirmation. **Done** never records anything by
+   itself: it opens "Done today?" with **Today** (large), **Another date**
+   and **Cancel**. A stray touch, a sleeve or a child's finger, records
+   nothing; a deliberate Done is two taps. No undo after that: undoing
+   would mean the tablet deleting from the log, a second write to Home
+   Assistant that doc 07 doesn't allow, and the log is meant to be the
+   record nobody can clear.
