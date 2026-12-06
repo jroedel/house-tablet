@@ -43,6 +43,41 @@ Lenovo's build refuses device owners, the next try is the same on a
 factory-reset tablet with setup finished and no account added. If that
 also fails, the tablet fails doc 03.
 
+### Result: passed (5 Dec 2026)
+
+On the TB310FU, Android 13, patch 2026-01-05, with no factory reset:
+
+| | |
+|---|---|
+| Device Owner, set from adb | yes, once no account was left |
+| Lock task | yes (`LOCKED`) |
+| The app installs a newer copy of itself through `PackageInstaller`, as Device Owner | yes, no tap (`INSTALL_SUCCEEDED`, version 1 to 2) |
+| Device Owner after that update | kept |
+| Lock task after that update | off until the app is started again, then back on |
+| The app gives up Device Owner itself (`clearDeviceOwnerApp`) | yes, then uninstalled |
+
+Rehearsed first on the emulator (`ht-api33`), the same steps, the same
+results. What it taught, for the steps above and for the shell:
+
+- **Every account must be gone, even one no screen shows.** Jeff removed
+  the Google account in Settings. Meet's account is not listed there, and
+  `set-device-owner` refused with "Non test-only owner can't be installed
+  with existing accounts". Uninstalling Meet for user 0 (with Jeff's yes)
+  left its account behind, until a **restart** (with Jeff's yes): Android
+  purges an account whose app is gone when it starts. A test-only app may
+  be set as owner with accounts present, but that is no way round it,
+  because:
+- **A test-only app can't update itself**: `PackageInstaller` refuses it
+  (`INSTALL_FAILED_TEST_ONLY`). The real app is never test-only, so it is
+  removed as Device Owner by itself (`clearDeviceOwnerApp`, asked of Jeff
+  each time), not by `dpm remove-active-admin`, which works only on
+  test-only apps.
+- **After it updates itself, the app is not running**, and lock task is
+  off until it starts again (doc 12, "After").
+
+The throwaway test app was built outside this repository, signed with a
+throwaway key, and is gone from the tablet.
+
 ## What was done to the tablet before the proof (5 Dec 2026)
 
 With Jeff's yes, over adb:
@@ -62,9 +97,10 @@ hide the same apps itself (`setApplicationHidden`), and re-apply the list
 at every start, so a system update that brings one back is undone; the list
 then lives in the shell, and a new provisioning gets it for free.
 
-**Still on it**, and both block `set-device-owner`: the Google account, and
-an account belonging to Meet that survived Meet being disabled. Removing
-them is step 1 of the proof.
+**Then, for the proof** (5 Dec 2026, each with Jeff's yes): the Google
+account removed by Jeff in Settings; Meet uninstalled for user 0
+(`pm uninstall --user 0`; `cmd package install-existing` brings it back);
+one restart, to purge Meet's orphaned account. No accounts are left.
 
 ## Provisioning, in order
 
@@ -141,4 +177,5 @@ with the Google account's password at hand.
    off the wall with a computer, is in doc 14.
 3. ~~The tablet's PIN bug and the order of these steps.~~ No screen lock,
    ever; the order is above.
-4. Does the tablet's maker allow Device Owner at all? The proof answers it.
+4. ~~Does the tablet's maker allow Device Owner at all?~~ Yes: the proof
+   passed (5 Dec 2026, above).
