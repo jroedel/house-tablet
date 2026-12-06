@@ -50,16 +50,33 @@ body { font-family: "Inter", sans-serif; -webkit-font-smoothing: antialiased;
 .corner { position: absolute; right: 40px; top: 34px; height: 56px; padding: 0 20px 0 14px; border-radius: 28px;
           display: flex; align-items: center; gap: 12px; font: 400 21px/1 "Ubuntu", sans-serif; color: var(--soft); }
 .corner svg { width: 30px; height: 30px; }
+/* Something it can't vouch for: Home Assistant out of reach, or the token
+   refused. The words, on a faint pill: noticed, not alarming. */
+.corner.pill { background: rgba(255,255,255,.10); color: var(--white); }
+.defs { position: absolute; }
 
-.clock { position: absolute; left: 48px; top: 190px; }
+.clock { position: absolute; left: 48px; top: 172px; }
 .clock .time { font: 300 168px/0.9 "Ubuntu", sans-serif; letter-spacing: -4px; }
 .clock .date { font: 400 32px/1.2 "Ubuntu", sans-serif; margin-top: 20px; color: var(--soft); }
+/* The weather: one line under the date, the same voice, an icon to find it
+   by. Its icon has 1.6px of inset, so it moves left by that to keep the
+   column's one edge. */
+.clock .weather { display: flex; align-items: center; gap: 14px; margin-top: 18px; font: 400 28px/1.2 "Ubuntu", sans-serif; }
+.clock .weather svg { width: 40px; height: 40px; margin-left: -1.6px; }
+.clock .weather .temps { color: var(--soft); }
 
 /* Water and power: down the right-hand side, read when you stop. */
 .side { position: absolute; right: 40px; top: 128px; bottom: 40px; width: 300px; padding-left: 36px;
         border-left: 1px solid var(--hair); display: flex; flex-direction: column; gap: 26px; }
 .side .k { font: 400 19px/1.3 "Inter", sans-serif; color: var(--soft); }
 .side .waiting { font: 400 21px/1.45 "Inter", sans-serif; color: var(--soft); }
+.side .v { font: 300 46px/1.05 "Ubuntu", sans-serif; margin-top: 4px; }
+.side .v small { font-size: 22px; font-weight: 400; margin-left: 6px; }
+.side .c { font: 400 18px/1.35 "Inter", sans-serif; color: var(--soft); margin-top: 6px; }
+.side .age { font: 400 17px/1.3 "Inter", sans-serif; color: var(--soft); margin-top: 4px; }
+.side .muted .v { font-size: 26px; color: var(--soft); font-weight: 400; }
+/* Out of reach: what was known, faded, with its age; never shown as now. */
+.side.stale .v, .clock.stale .weather { opacity: .62; }
 
 /* ---------- Not here ---------- */
 

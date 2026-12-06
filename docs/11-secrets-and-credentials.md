@@ -94,6 +94,26 @@ the real house reaches the tablet the same way as its credentials: the Home
 Assistant address, which entities and scripts the screens use, the house's
 name on the screen. Not secret, but not in the code.
 
+**The settings** (built, MVP PR 1 and 2), each put on over adb by name
+(below): `ha_url`, `ha_token`, `house`, `screen_on`, `screen_off`,
+`kiosk_pin`, and `update_api` for the emulator. Each is checked as it
+arrives and refused with a reason that never repeats the value. **`house`**
+is one JSON object naming what the screens read (invented ids here):
+
+    {
+      "weather": "weather.example_home",
+      "water": {"meter": "sensor.example_water_meter",
+                "irrigation": "sensor.example_irrigation",
+                "dollars_per_gallon": 0.0108},
+      "heating": ["sensor.example_heating_hours"]
+    }
+
+`water.meter`, `water.irrigation` and each of `heating` are **statistic
+ids**, counters that only rise (gallons; hours of run time), read as the
+month so far with Home Assistant's long-term statistics; Home Assistant
+converts their units. Anything not named isn't shown. The real one is kept
+in `../shrine-network`, never here, and grows as the screens do.
+
 ## Where it pulls them from
 
 - Pushed over adb at provisioning and at each rotation, by Claude, from

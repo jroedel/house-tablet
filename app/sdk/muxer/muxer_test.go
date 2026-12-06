@@ -99,6 +99,8 @@ func TestTheGates(t *testing.T) {
 		want    int
 	}{
 		{"no session", "/", false, nil, http.StatusUnauthorized},
+		{"the events stream, with no session", "/events", false, nil, http.StatusUnauthorized},
+		{"the events stream, by another name for this server", "/events", true, func(r *http.Request) { r.Host = "evil.example:7461" }, http.StatusMisdirectedRequest},
 		{"DNS rebinding: another name for this server", "/", true, func(r *http.Request) { r.Host = "evil.example:7461" }, http.StatusMisdirectedRequest},
 		{"localhost is not the address the WebView uses", "/", true, func(r *http.Request) { r.Host = "localhost:7461" }, http.StatusMisdirectedRequest},
 		{"another port", "/", true, func(r *http.Request) { r.Host = "127.0.0.1:7462" }, http.StatusMisdirectedRequest},

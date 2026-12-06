@@ -1,7 +1,8 @@
 // The pages' one script. Plain ES module, no build step
-// (.claude/skills/writing-go-web/SKILL.md). Today it keeps Home's clock
-// current, and lines its left column up on one edge; the page works
-// without it, showing the time it was drawn at, a few pixels staggered.
+// (.claude/skills/writing-go-web/SKILL.md). It keeps Home's clock current,
+// lines its left column up on one edge, and takes the screen again when the
+// house changes. The page works without it: the time it was drawn at, a few
+// pixels staggered, and what the house was when it was drawn.
 
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const months = ["January", "February", "March", "April", "May", "June", "July",
@@ -67,4 +68,46 @@ function tick() {
   setTimeout(tick, 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50);
 }
 
-if (typeof document !== "undefined" && document.querySelector("[data-clock-time]")) tick();
+// live follows /events (app/sdk/live): each event means the house changed,
+// never what, so the page fetches itself again and takes the new body. One
+// fetch at a time; an event during one asks for one more after it.
+function live() {
+  if (typeof EventSource === "undefined") return;
+
+  let busy = false;
+  let again = false;
+
+  async function refresh() {
+    if (busy) {
+      again = true;
+      return;
+    }
+    busy = true;
+
+    try {
+      const resp = await fetch(location.href, { credentials: "same-origin" });
+      if (resp.ok) {
+        const doc = new DOMParser().parseFromString(await resp.text(), "text/html");
+        document.body.className = doc.body.className;
+        document.body.replaceChildren(...doc.body.childNodes);
+        document.fonts.ready.then(alignInk);
+      }
+    } catch {
+      // The core is restarting, or gone: the shell reopens the page when
+      // it is back. Until then the screen keeps what it shows.
+    } finally {
+      busy = false;
+      if (again) {
+        again = false;
+        refresh();
+      }
+    }
+  }
+
+  new EventSource("/events").addEventListener("change", refresh);
+}
+
+if (typeof document !== "undefined") {
+  if (document.querySelector("[data-clock-time]")) tick();
+  live();
+}

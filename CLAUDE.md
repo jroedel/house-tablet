@@ -112,8 +112,8 @@ mobile/                               the gomobile-bound API the shell calls: st
 app/domain/<x>app/                    handlers and view types. No business rules.
 app/sdk/                              the plumbing under them: muxer, mid, page
 business/domain/task/taskbus/         the maintenance board: tasks, status, marking done
-business/sdk/hass/                    Home Assistant: the entities read, the scripts called
-foundation/                           no domain knowledge: web, hass websocket client, errs
+business/sdk/house/                   the house as Home Assistant reports it: connection, entities, the month so far
+foundation/                           no domain knowledge: web, hass (the websocket client, and hasstest, the fake), errs
 docs/                                 the reasoning that doesn't fit in a comment
 scripts/                              how this is built, checked and released
 ```
