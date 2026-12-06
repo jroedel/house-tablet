@@ -27,7 +27,8 @@ Two tests decide it:
    app's own (doc 04), so the bug has nothing to trip on.
 
 And one more, which only the tablet can answer: **does Lenovo's build allow
-Device Owner?** That is the Device Owner proof in doc 04.
+Device Owner?** **Yes** (5 Dec 2026): the Device Owner proof in doc 04
+passed, with lock task and a silent self-update, on this tablet.
 
 If it fails any of these, the fallback model goes here.
 

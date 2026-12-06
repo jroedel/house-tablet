@@ -29,7 +29,12 @@ shell").
   Only when the screen hasn't been touched for a minute (to decide), never in
   the middle of a Done.
 - **After**: the app restarts into the new version, and the shell checks the
-  Go core answers its health check.
+  Go core answers its health check. **Android does not restart it**: the
+  Device Owner proof (doc 04, 5 Dec 2026) found the app not running after
+  it updated itself, and lock task off until it started again. So the shell
+  starts itself again when its package is replaced (Android's
+  `MY_PACKAGE_REPLACED`), and does not rely on being the home app to be
+  brought back.
 
 ## No downgrade, so no rollback
 
