@@ -187,7 +187,10 @@ What it taught:
 - **The way out of the kiosk**: a long press on a hidden spot (the clock's
   corner, five seconds) asks for a PIN; the right PIN ends lock task and
   opens Android's Settings, for 15 minutes, then the kiosk comes back by
-  itself. The PIN is configuration (doc 11), never in the code.
+  itself. The PIN is configuration (doc 11), never in the code. **Known to
+  Jeff and the maintainers** (Jeff, 6 Dec 2026; the maintainers are doc
+  09's list), so one of them can fix the Wi-Fi without a cable; kept in
+  Jeff's vault, and changed when someone leaves the maintainers.
 - **The way out is in the shell**, not the Go core, so a core that won't
   start doesn't lock Jeff out. The shell's fallback screen ("Something went
   wrong; a fix is on its way", doc 02) has the same hidden spot.

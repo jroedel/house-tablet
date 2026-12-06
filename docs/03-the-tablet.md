@@ -60,7 +60,10 @@ open question 4.
   is still to choose: eye level for someone standing, so Done can be
   pressed without reaching. The midday contrast check (doc 06) is made
   there, against the light from the room's windows.
-- **The wall**: mount or in-wall frame, removable for service.
+- **The wall**: a mount or enclosure that **covers the USB-C port and is
+  held with screws** (Jeff, 6 Dec 2026), so taking the tablet down, or
+  reaching its port with a computer, needs a tool and time (doc 14);
+  removable for service.
 - **Power**: in-wall USB-C or PoE to USB-C; no cable down the wall.
 - **Battery** always plugged in: charge limit if the tablet has one, or a
   switched outlet; swelling risk.

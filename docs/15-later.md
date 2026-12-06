@@ -1,6 +1,7 @@
 # 15 — Later
 
-Status: outline.
+Status: agreed (Jeff, 6 Dec 2026): nothing here is in the first version
+but the weather, which moved to doc 05.
 
 Considered and left out of the first version. Each entry: what, and why
 not now. The idea pool is Jeff's dashboard ideas document, outside this
@@ -17,7 +18,8 @@ repository.
 - **Laundry status** ("washer done") from a power plug or the washer's own
   sign-in.
 - **The outdoor lights**, and the front lighting transformer on a plug.
-- **The weather, the day's Mass times or the liturgical day.**
+- **The day's Mass times or the liturgical day.** (The weather moved into
+  the first version, on Home: doc 05, Jeff, 6 Dec 2026.)
 - **Air quality** in the kitchen and chapel, and houseplants, once sensors
   are bought.
 - **More maintenance tasks** from the ideas doc (HVAC filters, fridge

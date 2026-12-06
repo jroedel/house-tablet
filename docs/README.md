@@ -36,9 +36,9 @@ slowly, pulled from somewhere rather than kept in sexton's file.
 | **Delivery** | | |
 | [12 Install and update](12-install-and-update.md) | First install over adb; the shell's updater; no downgrade, so forward-only fixes | **agreed** |
 | [13 Releases and CI](13-releases-and-ci.md) | Push to deploy: PR, checks, merge, signed release, the tablet; the emulator update test; the signing key | **agreed** |
-| [14 Threat model and privacy](14-threat-model-and-privacy.md) | A signed-in device on a kitchen wall | outline |
+| [14 Threat model and privacy](14-threat-model-and-privacy.md) | A signed-in device on a kitchen wall | **agreed** |
 | **Later** | | |
-| [15 Later](15-later.md) | What was considered and left out of the first version | outline |
+| [15 Later](15-later.md) | What was considered and left out of the first version | **agreed** |
 
 Status is one of **outline** (headings and what is known), **drafting**
 (being worked through), or **agreed** (signed off by Jeff).
