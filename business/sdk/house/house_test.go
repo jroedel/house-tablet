@@ -236,6 +236,13 @@ func TestMeterAddedThisMonth(t *testing.T) {
 			at(time.Date(2026, 12, 3, 8, 0, 0, 0, chicago), 40),
 			at(time.Date(2026, 12, 4, 8, 0, 0, 0, chicago), 100),
 		}, 100},
+		// The fake's months are UTC: 10 p.m. on the 30th in Chicago is in
+		// its December, so this is found among the hours, not the months.
+		{"a zero sum two hours before the month", []map[string]any{
+			at(time.Date(2026, 11, 30, 22, 0, 0, 0, chicago), 0),
+			at(time.Date(2026, 12, 3, 8, 0, 0, 0, chicago), 40),
+			at(time.Date(2026, 12, 4, 8, 0, 0, 0, chicago), 100),
+		}, 100},
 		{"months of history before", []map[string]any{
 			at(time.Date(2026, 10, 2, 8, 0, 0, 0, chicago), 900_000),
 			at(time.Date(2026, 12, 3, 8, 0, 0, 0, chicago), 900_070),
