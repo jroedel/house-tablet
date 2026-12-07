@@ -166,7 +166,8 @@ func (s *Server) RemoveState(entity string) {
 // types a query asks for. A row may give "sum" instead of "change", and its
 // change is then the recorder's: its sum less the newest sum before it, or
 // the whole sum for the statistic's first row. Rows answer in order of
-// start, and the period asked for is not looked at: every row is an hour.
+// start. Asked by month, it answers each month whole, as the recorder does
+// (months); asked by anything else, every row is an hour.
 func (s *Server) SetStatistics(id string, rows []map[string]any) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -376,6 +377,12 @@ func (s *Server) handle(c *conn, msg map[string]any) {
 			types, _ := msg["types"].([]any)
 			for _, v := range ids {
 				sid, _ := v.(string)
+				if p, _ := msg["period"].(string); p == "month" {
+					if rows := months(s.stats[sid], start, end); rows != nil {
+						out[sid] = rows
+					}
+					continue
+				}
 				var rows []map[string]any
 				for _, row := range s.stats[sid] {
 					t := time.UnixMilli(int64(num(row["start"])))
@@ -515,6 +522,34 @@ func compressed(st State) map[string]any {
 		attrs = map[string]any{}
 	}
 	return map[string]any{"s": st.State, "a": attrs, "lc": float64(st.Changed.UnixMilli()) / 1000}
+}
+
+// months answers rows by month, as the recorder does: each month whole,
+// every month from the one holding start to the one holding end, even when
+// end is the month's first instant. Months are UTC here; the recorder's are
+// Home Assistant's own time zone. Each gives its last sum.
+func months(rows []map[string]any, start, end time.Time) []map[string]any {
+	last := map[time.Time]map[string]any{}
+	for _, r := range rows {
+		t := time.UnixMilli(int64(num(r["start"]))).UTC()
+		m := time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
+		if m.After(end) || !m.AddDate(0, 1, 0).After(start) {
+			continue
+		}
+		if prev, has := last[m]; !has || num(r["start"]) > num(prev["start"]) {
+			last[m] = r
+		}
+	}
+
+	var out []map[string]any
+	for _, m := range slices.SortedFunc(maps.Keys(last), func(a, b time.Time) int { return a.Compare(b) }) {
+		row := map[string]any{"start": float64(m.UnixMilli()), "end": float64(m.AddDate(0, 1, 0).UnixMilli())}
+		if sum := last[m]["sum"]; sum != nil {
+			row["sum"] = sum
+		}
+		out = append(out, row)
+	}
+	return out
 }
 
 // sumBefore is the sum of the newest of rows that starts before t, or zero.

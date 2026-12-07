@@ -731,11 +731,20 @@ type Commander interface {
 //
 // The first row is suspect only when its change equals its sum, which
 // costs nothing to see in the same answer. Only then is Home Assistant
-// asked whether the statistic has any row before start, by month so the
-// answer is short. With none, the first row's change is unknown: it is the
-// register, not the hour's use, and it isn't counted. With some, the sum
-// before was zero and the change is real. A change of zero is the same
-// either way and is not asked about.
+// asked whether the statistic has any row before start. With none, the
+// first row's change is unknown: it is the register, not the hour's use,
+// and it isn't counted. With some, the sum before was zero and the change
+// is real. A change of zero is the same either way and is not asked about.
+//
+// It is asked by month, so the answer is short, and then, if it must be,
+// by the hours of one month. Home Assistant answers a month whole: asked
+// for the months up to the 1st of December, it answers December too, with
+// all of December's rows in it, and asked up to the 15th of November, it
+// answers November to its end. So a month that ends by start is a row
+// before start, but the month that holds start says nothing either way:
+// for that one, its hours before start are asked. (The first version took
+// any month as a row before, and on the wall the month the meter was added
+// still showed the register: the month asked about was the month itself.)
 //
 // Rejected: asking for the statistic's whole history once and remembering
 // where it starts (a second answer to keep right, for a question that
@@ -746,23 +755,64 @@ func FirstChangeKnown(ctx context.Context, cmd Commander, id string, start time.
 		return true, nil
 	}
 
-	raw, err := cmd.Command(ctx, map[string]any{
-		"type":          "recorder/statistics_during_period",
-		"start_time":    time.Unix(0, 0).UTC().Format(time.RFC3339),
-		"end_time":      start.UTC().Format(time.RFC3339),
-		"statistic_ids": []string{id},
-		"period":        "month",
-		"types":         []string{"sum"},
-	})
+	months, err := periods(ctx, cmd, id, time.Unix(0, 0), start, "month")
 	if err != nil {
 		return false, fmt.Errorf("is %s new: %w", id, err)
 	}
 
-	var rows map[string][]json.RawMessage
-	if err := json.Unmarshal(raw, &rows); err != nil {
-		return false, fmt.Errorf("is %s new: %w", id, err)
+	for _, m := range months {
+		if !m.end.After(start) {
+			return true, nil
+		}
 	}
-	return len(rows[id]) > 0, nil
+	for _, m := range months {
+		if !m.start.Before(start) {
+			continue
+		}
+		hours, err := periods(ctx, cmd, id, m.start, start, "hour")
+		if err != nil {
+			return false, fmt.Errorf("is %s new: %w", id, err)
+		}
+		for _, h := range hours {
+			if h.start.Before(start) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// period is when one row of a statistic starts and ends.
+type period struct{ start, end time.Time }
+
+// periods is the rows Home Assistant answers for id between start and end,
+// by hour or by month, as their times only.
+func periods(ctx context.Context, cmd Commander, id string, start, end time.Time, by string) ([]period, error) {
+	raw, err := cmd.Command(ctx, map[string]any{
+		"type":          "recorder/statistics_during_period",
+		"start_time":    start.UTC().Format(time.RFC3339),
+		"end_time":      end.UTC().Format(time.RFC3339),
+		"statistic_ids": []string{id},
+		"period":        by,
+		"types":         []string{"sum"},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	var rows map[string][]struct {
+		Start float64 `json:"start"` // milliseconds since 1970
+		End   float64 `json:"end"`
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return nil, err
+	}
+
+	out := make([]period, 0, len(rows[id]))
+	for _, r := range rows[id] {
+		out = append(out, period{time.UnixMilli(int64(r.Start)), time.UnixMilli(int64(r.End))})
+	}
+	return out, nil
 }
 
 func sleep(ctx context.Context, d time.Duration) {
