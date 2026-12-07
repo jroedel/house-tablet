@@ -56,7 +56,7 @@
   <div class="measure{{if .Muted}} muted{{end}}">
     <p class="k">{{.Label}}</p>
     <p class="v">{{.Value}}{{if .Unit}}<small>{{.Unit}}</small>{{end}}</p>
-    {{if .AsOf}}<p class="age">{{.AsOf}}</p>{{else if .Note}}<p class="c">{{.Note}}</p>{{end}}
+    {{with .Note}}<p class="c">{{.}}</p>{{end}}{{with .AsOf}}<p class="age">{{.}}</p>{{end}}
   </div>
 {{end}}</a>{{else}}<div class="side">
   <p class="k">Water, heating and power</p>

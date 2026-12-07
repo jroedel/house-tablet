@@ -17,8 +17,8 @@ list. Three parts (doc 01), and a Home that sums them up.
 - **Home**: calm. From across the kitchen it should look fine 95% of the
   time (Jeff, 5 Dec 2026): the time and date; today's weather, the
   forecast's high and low and its sky in a word or an icon, brought into
-  the first version from doc 15 (Jeff, 6 Dec 2026); this month's water,
-  heating or cooling in season (both in spring and autumn; doc 10), and
+  the first version from doc 15 (Jeff, 6 Dec 2026); this month's water, with a day's use against last
+  month's and the newest reading's time, heating or cooling in season (both in spring and autumn; doc 10), and
   power to one side; in a corner, a quiet "all well", or a
   small amber triangle and a count when something needs seeing to this
   week; quiet ways into Maintenance and Alerts. Only an Urgent alert changes the whole
@@ -32,8 +32,9 @@ list. Three parts (doc 01), and a Home that sums them up.
   - Done: today, or another date (a past date never moves "last done"
     back);
   - the log: what was done when, with nothing that can clear it.
-- **Water and power** (doc 10): this month so far against the same day last
-  month and last year, in gallons, kWh and dollars; indoor and irrigation
+- **Water and power** (doc 10): this month so far, and a day's use against
+  last month's and last year's, in gallons, kWh and dollars; when the
+  newest reading is from; indoor and irrigation
   water apart; the day's use; heating and cooling run time against the
   weather, and later the rating.
 - Later (doc 15): the thermostats, the meeting-space calendar, laundry.

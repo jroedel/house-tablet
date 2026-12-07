@@ -188,7 +188,7 @@ button { font: inherit; cursor: pointer; }
 .wp .cmp .track { display: flex; align-items: center; gap: 10px; }
 .wp .cmp svg { display: block; fill: var(--bar-quiet); }
 .wp .cmp svg.this { fill: var(--blue); }
-.wp .cmp .v { font: 400 20px/1 "Ubuntu", sans-serif; }
+.wp .cmp .v { font: 400 20px/1 "Ubuntu", sans-serif; white-space: nowrap; }
 .wp .day { margin-top: 16px; }
 .wp .day h3 { font: 500 19px/1.2 "Ubuntu", sans-serif; display: flex; justify-content: space-between; }
 .wp .day h3 span { font: 400 17px/1.2 "Inter", sans-serif; color: var(--ink-2); }

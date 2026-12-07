@@ -115,17 +115,51 @@ type Weather struct {
 	AsOf      time.Time
 }
 
-// Month is a measure's month so far, against last month by the same point.
+// Month is a measure's month so far, and the whole of last month.
 type Month struct {
-	Known        bool
-	Value        float64
-	LastMonth    float64
-	HasLastMonth bool
-	AsOf         time.Time
+	Known bool
+	Value float64
 
-	// LastWhole is the whole of last month, read only for run hours: it
-	// is what tells the season on the 1st, before anything has run.
-	LastWhole float64
+	// Newest is the end of the newest hour this month with a reading, or
+	// zero when none has come in. For the water meter, which reports a few
+	// times a day, it can be hours behind AsOf, and it is what this
+	// month's gallons a day are counted over (PerDay).
+	Newest time.Time
+
+	// AsOf is when Home Assistant was read.
+	AsOf time.Time
+
+	// LastWhole is the whole of last month: for water, what this month's
+	// gallons a day are compared with (Jeff, 7 Dec 2026, docs/10); for
+	// run hours, what tells the season on the 1st, before anything has run.
+	// HasLastWhole is false when there is no record of last month at all,
+	// which isn't a month of zero: a meter added last week has nothing to
+	// compare with.
+	LastWhole    float64
+	HasLastWhole bool
+}
+
+// MinCovered is the least time a month's readings must cover before its
+// gallons a day are compared. A few hours' average is noise: one laundry
+// morning on the 1st would read as "40% more".
+const MinCovered = 24 * time.Hour
+
+// PerDay is total a day over from to to, and false when that is shorter
+// than MinCovered.
+//
+// Why a day's average, against the whole of last month's (Jeff, 7 Dec
+// 2026): the house doesn't use more water at the start of a month than at
+// the end, so the question is whether it is using more than it usually
+// does, not more than it had by the same date. And counting this month
+// only up to its newest reading, rather than up to now, takes the meter's
+// lateness out of it: comparing a total up to the newest reading with last
+// month's total up to now's date always leaned towards "less".
+func PerDay(total float64, from, to time.Time) (float64, bool) {
+	d := to.Sub(from)
+	if d < MinCovered {
+		return 0, false
+	}
+	return total / d.Hours() * 24, true
 }
 
 // SeasonHours is how many hours a system must run, this month or in the
@@ -603,12 +637,12 @@ func (h *House) readLabels(ctx context.Context, conn *hass.Conn) {
 	h.changed()
 }
 
-// readStats reads the month so far of water, heating and cooling, and last
-// month's to the same point; for run hours, the whole of last month too,
-// for the season (Month.InSeason). A failure keeps what was known before.
+// readStats reads the month so far of water, heating and cooling, and the
+// whole of last month (Month.LastWhole). A failure keeps what was known
+// before.
 func (h *House) readStats(ctx context.Context, conn *hass.Conn) {
 	now := h.set.Now().In(h.set.Location)
-	thisStart, lastStart, lastEnd := MonthWindows(now)
+	thisStart, lastStart := MonthWindows(now)
 
 	read := func(ids []string, kind string) (Month, error) {
 		var m Month
@@ -616,19 +650,14 @@ func (h *House) readStats(ctx context.Context, conn *hass.Conn) {
 			return m, nil
 		}
 
-		v, err := sumStat(ctx, conn, ids, thisStart, now, kind)
+		v, newest, err := sumStat(ctx, conn, ids, thisStart, now, kind)
 		if err != nil {
 			return m, err
 		}
-		m = Month{Known: true, Value: v, AsOf: h.set.Now()}
+		m = Month{Known: true, Value: v, Newest: newest, AsOf: h.set.Now()}
 
-		if last, err := sumStat(ctx, conn, ids, lastStart, lastEnd, kind); err == nil {
-			m.LastMonth, m.HasLastMonth = last, true
-		}
-		if kind == "mean" {
-			if whole, err := sumStat(ctx, conn, ids, lastStart, thisStart, kind); err == nil {
-				m.LastWhole = whole
-			}
+		if whole, had, err := sumStat(ctx, conn, ids, lastStart, thisStart, kind); err == nil {
+			m.LastWhole, m.HasLastWhole = whole, !had.IsZero()
 		}
 		return m, nil
 	}
@@ -663,32 +692,21 @@ func (h *House) readStats(ctx context.Context, conn *hass.Conn) {
 	h.changed()
 }
 
-// MonthWindows is the start of this month, and last month from its start to
-// the same day and time (clamped to its last day: 31 March compares with
-// 28 February's end).
-func MonthWindows(now time.Time) (thisStart, lastStart, lastEnd time.Time) {
-	y, m, d := now.Date()
-	loc := now.Location()
-
-	thisStart = time.Date(y, m, 1, 0, 0, 0, 0, loc)
-	lastStart = thisStart.AddDate(0, -1, 0)
-
-	daysInLast := thisStart.AddDate(0, 0, -1).Day()
-	ld := min(d, daysInLast)
-	lastEnd = time.Date(lastStart.Year(), lastStart.Month(), ld, now.Hour(), now.Minute(), now.Second(), 0, loc)
-	if d > daysInLast {
-		lastEnd = thisStart
-	}
-
-	return thisStart, lastStart, lastEnd
+// MonthWindows is the start of this month and the start of last month,
+// which ends where this one starts.
+func MonthWindows(now time.Time) (thisStart, lastStart time.Time) {
+	y, m, _ := now.Date()
+	thisStart = time.Date(y, m, 1, 0, 0, 0, 0, now.Location())
+	return thisStart, thisStart.AddDate(0, -1, 0)
 }
 
 // sumStat adds up the statistics ids between start and end, hour by hour:
 // kind "change" for a counter (the water meter, in gallons: Home Assistant
 // converts), "mean" for a 0/1 sensor, whose hourly mean is the share of the
 // hour it was on, so the sum is the hours it ran. A counter's first row is
-// left out when it is the statistic's first ever (FirstChangeKnown).
-func sumStat(ctx context.Context, conn *hass.Conn, ids []string, start, end time.Time, kind string) (float64, error) {
+// left out when it is the statistic's first ever (FirstChangeKnown). newest
+// is the end of the newest hour with a value, zero when there is none.
+func sumStat(ctx context.Context, conn *hass.Conn, ids []string, start, end time.Time, kind string) (total float64, newest time.Time, err error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
@@ -706,7 +724,7 @@ func sumStat(ctx context.Context, conn *hass.Conn, ids []string, start, end time
 		"units":         map[string]string{"volume": "gal"},
 	})
 	if err != nil {
-		return 0, err
+		return 0, time.Time{}, err
 	}
 
 	type answer struct {
@@ -717,10 +735,9 @@ func sumStat(ctx context.Context, conn *hass.Conn, ids []string, start, end time
 	}
 	var rows map[string][]answer
 	if err := json.Unmarshal(raw, &rows); err != nil {
-		return 0, err
+		return 0, time.Time{}, err
 	}
 
-	var total float64
 	for id, rs := range rows {
 		// In order of time, which Home Assistant answers in anyway: which
 		// row is first matters to FirstChangeKnown.
@@ -734,7 +751,7 @@ func sumStat(ctx context.Context, conn *hass.Conn, ids []string, start, end time
 			if kind == "change" && i == 0 {
 				known, err := FirstChangeKnown(ctx, conn, id, start, r.Change, r.Sum)
 				if err != nil {
-					return 0, err
+					return 0, time.Time{}, err
 				}
 				if !known {
 					v = nil
@@ -742,10 +759,13 @@ func sumStat(ctx context.Context, conn *hass.Conn, ids []string, start, end time
 			}
 			if v != nil {
 				total += *v
+				if end := time.UnixMilli(int64(r.Start)).Add(time.Hour); end.After(newest) {
+					newest = end
+				}
 			}
 		}
 	}
-	return total, nil
+	return total, newest, nil
 }
 
 // Commander sends Home Assistant one command and returns its result: a

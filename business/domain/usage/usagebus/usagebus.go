@@ -1,7 +1,8 @@
 // Package usagebus is the house's water and heating measured against
-// itself (docs/10): this month so far against last month and last year to
-// the same day and hour, indoor and irrigation apart, yesterday hour by
-// hour, and the heating's run hours on the month's degree-days.
+// itself (docs/10): this month so far, its gallons a day against the whole
+// of last month's and of the same month last year, indoor and irrigation
+// apart, yesterday hour by hour, and the heating's and the cooling's run
+// hours on the month's degree-days.
 //
 // Everything is read from Home Assistant's long-term statistics, hourly,
 // on request, and kept for ten minutes. The meter reports a few times a
@@ -63,8 +64,15 @@ type Water struct {
 	Dollars    float64 // about: the published rate, no taxes or fixed charges
 	HasDollars bool
 
-	LastMonth, LastYear       float64 // to the same day and hour
-	HasLastMonth, HasLastYear bool    // false when the meter has no record then
+	// Gallons a day (Jeff, 7 Dec 2026, docs/10): this month over the time
+	// its readings cover, up to the newest (house.PerDay), against the
+	// whole of last month and the whole of this month a year ago.
+	// HasPerDay is false before a whole day of readings; HasLastMonth and
+	// HasLastYear are false when the meter has no record then.
+	PerDay                    float64
+	HasPerDay                 bool
+	LastMonth, LastYear       float64
+	HasLastMonth, HasLastYear bool
 
 	Yesterday   []Hour    // midnight to midnight; empty when not yet reported
 	LastReading time.Time // the end of the newest hour the meter reported
@@ -142,7 +150,7 @@ func (b *Bus) Report(ctx context.Context) (Report, error) {
 }
 
 func (b *Bus) read(ctx context.Context, now time.Time) (Report, error) {
-	thisStart, lastStart, lastEnd := house.MonthWindows(now)
+	thisStart, lastStart := house.MonthWindows(now)
 	yearStart, yearEnd := YearWindow(now)
 	today := day(now)
 
@@ -167,15 +175,17 @@ func (b *Bus) read(ctx context.Context, now time.Time) (Report, error) {
 			r.Water.Dollars, r.Water.HasDollars = r.Water.Total*w.DollarsPerGallon, true
 		}
 
+		r.Water.PerDay, r.Water.HasPerDay = house.PerDay(r.Water.Total, thisStart, newest(cur[w.Meter]))
+
 		// A month the meter has no record of isn't a month of zero: a meter
 		// added last week has nothing to compare with, and says so.
-		if rows, err := b.hours(ctx, []string{w.Meter}, lastStart, lastEnd, "change"); err == nil && len(rows[w.Meter]) > 0 {
-			r.Water.LastMonth, _ = split(rows[w.Meter], nil)
-			r.Water.HasLastMonth = true
+		if rows, err := b.hours(ctx, []string{w.Meter}, lastStart, thisStart, "change"); err == nil && len(rows[w.Meter]) > 0 {
+			total, _ := split(rows[w.Meter], nil)
+			r.Water.LastMonth, r.Water.HasLastMonth = house.PerDay(total, lastStart, thisStart)
 		}
 		if rows, err := b.hours(ctx, []string{w.Meter}, yearStart, yearEnd, "change"); err == nil && len(rows[w.Meter]) > 0 {
-			r.Water.LastYear, _ = split(rows[w.Meter], nil)
-			r.Water.HasLastYear = true
+			total, _ := split(rows[w.Meter], nil)
+			r.Water.LastYear, r.Water.HasLastYear = house.PerDay(total, yearStart, yearEnd)
 		}
 
 		yest, err := b.hours(ctx, ids, today.AddDate(0, 0, -1), today, "change")
@@ -413,18 +423,11 @@ func degreeDays(hours []row, loc *time.Location, by func(mean float64) float64) 
 	return total
 }
 
-// YearWindow is this month a year ago, from its first to the same day and
-// time (clamped: 29 February compares with the whole of last February).
+// YearWindow is the whole of this month a year ago.
 func YearWindow(now time.Time) (start, end time.Time) {
-	y, m, d := now.Date()
-	loc := now.Location()
-
-	start = time.Date(y-1, m, 1, 0, 0, 0, 0, loc)
-	next := start.AddDate(0, 1, 0)
-	if days := next.AddDate(0, 0, -1).Day(); d > days {
-		return start, next
-	}
-	return start, time.Date(y-1, m, d, now.Hour(), now.Minute(), now.Second(), 0, loc)
+	y, m, _ := now.Date()
+	start = time.Date(y-1, m, 1, 0, 0, 0, 0, now.Location())
+	return start, start.AddDate(0, 1, 0)
 }
 
 func day(t time.Time) time.Time {
