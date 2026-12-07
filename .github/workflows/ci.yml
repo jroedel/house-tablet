@@ -179,6 +179,12 @@ jobs:
       - *java
       - *sdk
 
+      # The APKs build in the background from here, while the emulator's
+      # image is restored below: the two took a minute each, one after the
+      # other. "the update test" waits for them.
+      - name: the APKs, started now
+        run: make e2e-apks-start
+
       - &kvm
         name: the emulator may use KVM
         run: |
@@ -218,10 +224,14 @@ jobs:
           key: *image-key
 
       - name: the update test
-        run: make update-e2e
+        run: make update-e2e E2E_APKS=e2e-apks-wait
 
       - name: the emulator's log, if it failed
         if: failure()
         run: cat build/e2e/emulator.log || true
+
+      - name: the APKs' build log, if it failed
+        if: failure()
+        run: cat build/e2e/apks.log || true
 
       - *save

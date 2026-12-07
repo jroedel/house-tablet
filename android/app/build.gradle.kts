@@ -13,6 +13,9 @@ plugins {
 // that is not a strict vX.Y.Z is a development build: versionCode 1, so that
 // any release replaces it.
 val appVersion: String = (findProperty("appVersion") as String?) ?: "dev"
+
+// The processors to build for, from -Pabis=a,b: both unless some are named.
+val abis: List<String> = (findProperty("abis") as String?)?.split(",") ?: listOf("arm64-v8a", "x86_64")
 val strict = Regex("""^v(\d+)\.(\d+)\.(\d+)$""").matchEntire(appVersion)
 val appVersionCode: Int = strict?.destructured?.let { (x, y, z) ->
     require(y.toInt() < 100 && z.toInt() < 100) { "$appVersion: minor and patch must stay below 100 for the versionCode" }
@@ -39,12 +42,16 @@ android {
     // One APK per kind of processor (docs/02, "The build"): arm64 for the
     // tablet, x86_64 for the emulator in CI. The updater takes the one for
     // its own (docs/12). Two small APKs rather than one with both, because
-    // the tablet downloads every release.
+    // the tablet downloads every release. -Pabis=x86_64 builds the one
+    // alone, for the update test, which has no use for the tablet's.
     splits {
         abi {
             isEnable = true
             reset()
             include("arm64-v8a", "x86_64")
+            // Left out rather than a computed include, so Android's lint
+            // still sees both processors named.
+            exclude(*listOf("arm64-v8a", "x86_64").minus(abis.toSet()).toTypedArray())
             isUniversalApk = false
         }
     }
