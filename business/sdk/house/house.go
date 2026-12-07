@@ -16,12 +16,14 @@
 package house
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -647,38 +649,59 @@ func MonthWindows(now time.Time) (thisStart, lastStart, lastEnd time.Time) {
 // sumStat adds up the statistics ids between start and end, hour by hour:
 // kind "change" for a counter (the water meter, in gallons: Home Assistant
 // converts), "mean" for a 0/1 sensor, whose hourly mean is the share of the
-// hour it was on, so the sum is the hours it ran.
+// hour it was on, so the sum is the hours it ran. A counter's first row is
+// left out when it is the statistic's first ever (FirstChangeKnown).
 func sumStat(ctx context.Context, conn *hass.Conn, ids []string, start, end time.Time, kind string) (float64, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
+	types := []string{kind}
+	if kind == "change" {
+		types = append(types, "sum")
+	}
 	raw, err := conn.Command(ctx, map[string]any{
 		"type":          "recorder/statistics_during_period",
 		"start_time":    start.UTC().Format(time.RFC3339),
 		"end_time":      end.UTC().Format(time.RFC3339),
 		"statistic_ids": ids,
 		"period":        "hour",
-		"types":         []string{kind},
+		"types":         types,
 		"units":         map[string]string{"volume": "gal"},
 	})
 	if err != nil {
 		return 0, err
 	}
 
-	var rows map[string][]struct {
+	type answer struct {
+		Start  float64  `json:"start"` // milliseconds since 1970
 		Change *float64 `json:"change"`
+		Sum    *float64 `json:"sum"`
 		Mean   *float64 `json:"mean"`
 	}
+	var rows map[string][]answer
 	if err := json.Unmarshal(raw, &rows); err != nil {
 		return 0, err
 	}
 
 	var total float64
-	for _, rs := range rows {
-		for _, r := range rs {
+	for id, rs := range rows {
+		// In order of time, which Home Assistant answers in anyway: which
+		// row is first matters to FirstChangeKnown.
+		slices.SortFunc(rs, func(a, b answer) int { return cmp.Compare(a.Start, b.Start) })
+
+		for i, r := range rs {
 			v := r.Change
 			if kind == "mean" {
 				v = r.Mean
+			}
+			if kind == "change" && i == 0 {
+				known, err := FirstChangeKnown(ctx, conn, id, start, r.Change, r.Sum)
+				if err != nil {
+					return 0, err
+				}
+				if !known {
+					v = nil
+				}
 			}
 			if v != nil {
 				total += *v
@@ -686,6 +709,60 @@ func sumStat(ctx context.Context, conn *hass.Conn, ids []string, start, end time
 		}
 	}
 	return total, nil
+}
+
+// Commander sends Home Assistant one command and returns its result: a
+// *hass.Conn, or a test's stub.
+type Commander interface {
+	Command(ctx context.Context, cmd map[string]any) (json.RawMessage, error)
+}
+
+// FirstChangeKnown reports whether the change of a counter's first row in
+// a window starting at start is a change at all.
+//
+// Home Assistant answers a row's change as its sum less the newest sum
+// before it, and when the statistic has no row before it, less zero. So the
+// first row a statistic ever has carries its whole sum as its change. For a
+// counter Home Assistant compiles itself that is nothing, because the sum
+// starts at zero; but an integration that imports a meter's statistics
+// (a water utility's portal, say) starts the sum at the meter's register,
+// and the month it was added would show a lifetime of water as one hour's
+// use: millions of gallons in a month of thousands.
+//
+// The first row is suspect only when its change equals its sum, which
+// costs nothing to see in the same answer. Only then is Home Assistant
+// asked whether the statistic has any row before start, by month so the
+// answer is short. With none, the first row's change is unknown: it is the
+// register, not the hour's use, and it isn't counted. With some, the sum
+// before was zero and the change is real. A change of zero is the same
+// either way and is not asked about.
+//
+// Rejected: asking for the statistic's whole history once and remembering
+// where it starts (a second answer to keep right, for a question that
+// arises in one month of a meter's life), and subtracting the first row's
+// sum from the window's last (the same as adding the changes, and as wrong).
+func FirstChangeKnown(ctx context.Context, cmd Commander, id string, start time.Time, change, sum *float64) (bool, error) {
+	if change == nil || sum == nil || *change != *sum || *change == 0 {
+		return true, nil
+	}
+
+	raw, err := cmd.Command(ctx, map[string]any{
+		"type":          "recorder/statistics_during_period",
+		"start_time":    time.Unix(0, 0).UTC().Format(time.RFC3339),
+		"end_time":      start.UTC().Format(time.RFC3339),
+		"statistic_ids": []string{id},
+		"period":        "month",
+		"types":         []string{"sum"},
+	})
+	if err != nil {
+		return false, fmt.Errorf("is %s new: %w", id, err)
+	}
+
+	var rows map[string][]json.RawMessage
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return false, fmt.Errorf("is %s new: %w", id, err)
+	}
+	return len(rows[id]) > 0, nil
 }
 
 func sleep(ctx context.Context, d time.Duration) {

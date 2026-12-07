@@ -16,11 +16,15 @@ import (
 // stats is a stub Home Assistant that answers statistics queries from
 // hourly rows, by the window asked for, as the recorder does.
 type stats struct {
-	mu      sync.Mutex
-	rows    map[string]map[time.Time]float64 // id -> hour start -> change or mean
-	means   map[string]bool                  // ids that are measurements, answering only "mean"
-	queries int
-	fail    bool
+	mu    sync.Mutex
+	rows  map[string]map[time.Time]float64 // id -> hour start -> change or mean
+	means map[string]bool                  // ids that are measurements, answering only "mean"
+	// registers are counters whose sum starts at a meter's register, as an
+	// integration that imports a meter's history makes them; their first
+	// row's change is answered as its whole sum, as the recorder does.
+	registers map[string]float64
+	queries   int
+	fail      bool
 }
 
 func (s *stats) set(id string, start time.Time, hours int, v func(time.Time) float64) {
@@ -55,9 +59,29 @@ func (s *stats) Command(_ context.Context, cmd map[string]any) (json.RawMessage,
 		if (kind == "mean") != s.means[id] {
 			continue
 		}
+		reg, counted := s.registers[id]
+		first := time.Time{}
+		for h := range s.rows[id] {
+			if first.IsZero() || h.Before(first) {
+				first = h
+			}
+		}
 		for h, v := range s.rows[id] {
 			if !h.Before(start) && h.Before(end) {
-				out[id] = append(out[id], map[string]any{"start": h.UnixMilli(), kind: v})
+				r := map[string]any{"start": h.UnixMilli(), kind: v}
+				if counted && kind == "change" {
+					sum := reg
+					for hh, vv := range s.rows[id] {
+						if !hh.After(h) {
+							sum += vv
+						}
+					}
+					r["sum"] = sum
+					if h.Equal(first) {
+						r["change"] = sum
+					}
+				}
+				out[id] = append(out[id], r)
 			}
 		}
 	}
@@ -264,5 +288,34 @@ func TestYearWindow(t *testing.T) {
 		if !start.Equal(c.start) || !end.Equal(c.end) {
 			t.Errorf("%v: %v to %v, want %v to %v", c.now, start, end, c.start, c.end)
 		}
+	}
+}
+
+// A meter whose history an integration imported on the 3rd: its first row's
+// change is the register, which is not the month's water.
+func TestAMeterAddedThisMonth(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 5, 10, 30, 0, 0, chicago)
+	s := &stats{registers: map[string]float64{"sensor.example_water_meter": 1_000_000}}
+
+	// Ten gallons an hour from 8 a.m. on the 3rd to 8 a.m. on the 5th.
+	from := time.Date(2026, 12, 3, 8, 0, 0, 0, chicago)
+	s.set("sensor.example_water_meter", from, 48, func(time.Time) float64 { return 10 })
+
+	c := cfg()
+	c.Water.Irrigation = ""
+	c.Heating, c.Outdoor = nil, ""
+	r, err := usagebus.New(s, c, func() time.Time { return now }, chicago).Report(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The first hour's own use is unknown: it came with the register.
+	if want := 10 * 47.0; !near(r.Water.Total, want) {
+		t.Errorf("total %v, want %v", r.Water.Total, want)
+	}
+	if r.Water.HasLastMonth || r.Water.HasLastYear {
+		t.Errorf("a meter added this month compared with %v and %v", r.Water.LastMonth, r.Water.LastYear)
 	}
 }

@@ -15,6 +15,7 @@
 package usagebus
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -218,37 +219,60 @@ type row struct {
 }
 
 // hours reads the statistics of ids between start and end, hour by hour,
-// in gallons and °F, whatever the house's own units.
+// in gallons and °F, whatever the house's own units. For a counter, the
+// first row's change is nil when it is the statistic's first row ever,
+// which carries the meter's register rather than an hour's use
+// (house.FirstChangeKnown).
 func (b *Bus) hours(ctx context.Context, ids []string, start, end time.Time, kind string) (map[string][]row, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
+	types := []string{kind}
+	if kind == "change" {
+		types = append(types, "sum")
+	}
 	raw, err := b.house.Command(ctx, map[string]any{
 		"type":          "recorder/statistics_during_period",
 		"start_time":    start.UTC().Format(time.RFC3339),
 		"end_time":      end.UTC().Format(time.RFC3339),
 		"statistic_ids": ids,
 		"period":        "hour",
-		"types":         []string{kind},
+		"types":         types,
 		"units":         map[string]string{"volume": "gal", "temperature": "°F"},
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	var got map[string][]struct {
+	type answer struct {
 		Start  float64  `json:"start"` // milliseconds since 1970
 		Change *float64 `json:"change"`
+		Sum    *float64 `json:"sum"`
 		Mean   *float64 `json:"mean"`
 	}
+	var got map[string][]answer
 	if err := json.Unmarshal(raw, &got); err != nil {
 		return nil, fmt.Errorf("reading statistics: %w", err)
 	}
 
 	out := make(map[string][]row, len(got))
 	for id, rs := range got {
-		for _, r := range rs {
-			out[id] = append(out[id], row{Start: time.UnixMilli(int64(r.Start)), Change: r.Change, Mean: r.Mean})
+		// Home Assistant answers in order of time; sorted anyway, because
+		// which row is first is now a question that matters.
+		slices.SortFunc(rs, func(a, b answer) int { return cmp.Compare(a.Start, b.Start) })
+
+		for i, r := range rs {
+			change := r.Change
+			if kind == "change" && i == 0 {
+				known, err := house.FirstChangeKnown(ctx, b.house, id, start, r.Change, r.Sum)
+				if err != nil {
+					return nil, err
+				}
+				if !known {
+					change = nil
+				}
+			}
+			out[id] = append(out[id], row{Start: time.UnixMilli(int64(r.Start)), Change: change, Mean: r.Mean})
 		}
 	}
 	return out, nil

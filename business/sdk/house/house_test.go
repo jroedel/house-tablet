@@ -212,6 +212,51 @@ func TestMonthSoFar(t *testing.T) {
 	}
 }
 
+// A meter whose statistics an integration imported this month starts its
+// sum at the register, and Home Assistant answers that first row's change
+// as the whole sum. The month is the hours after it.
+func TestMeterAddedThisMonth(t *testing.T) {
+	now := time.Date(2026, 12, 5, 10, 42, 0, 0, chicago)
+	at := func(t time.Time, sum float64) map[string]any {
+		return map[string]any{"start": float64(t.UnixMilli()), "end": float64(t.Add(time.Hour).UnixMilli()), "sum": sum}
+	}
+
+	for _, tc := range []struct {
+		name string
+		rows []map[string]any
+		want float64
+	}{
+		{"first row ever, at the register", []map[string]any{
+			at(time.Date(2026, 12, 3, 8, 0, 0, 0, chicago), 1_000_000),
+			at(time.Date(2026, 12, 3, 9, 0, 0, 0, chicago), 1_000_050),
+			at(time.Date(2026, 12, 4, 8, 0, 0, 0, chicago), 1_000_250),
+		}, 250},
+		{"a sum of zero before, so the change is real", []map[string]any{
+			at(time.Date(2026, 11, 30, 8, 0, 0, 0, chicago), 0),
+			at(time.Date(2026, 12, 3, 8, 0, 0, 0, chicago), 40),
+			at(time.Date(2026, 12, 4, 8, 0, 0, 0, chicago), 100),
+		}, 100},
+		{"months of history before", []map[string]any{
+			at(time.Date(2026, 10, 2, 8, 0, 0, 0, chicago), 900_000),
+			at(time.Date(2026, 12, 3, 8, 0, 0, 0, chicago), 900_070),
+			at(time.Date(2026, 12, 4, 8, 0, 0, 0, chicago), 900_100),
+		}, 100},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := hasstest.New("t")
+			defer fake.Close()
+			fake.SetStatistics(meter, tc.rows)
+
+			h := start(t, fake, "t", now)
+			eventually(t, h, "the month's water", func(s house.Snapshot) bool { return s.Water.Known })
+
+			if got := h.Snapshot().Water.Value; got != tc.want {
+				t.Errorf("water this month %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestParseConfig(t *testing.T) {
 	c, err := house.ParseConfig(`{"weather":"weather.x","water":{"meter":"sensor.m","dollars_per_gallon":0.011},"heating":["sensor.h"]}`)
 	if err != nil || c.Weather != "weather.x" || c.Water.Meter != "sensor.m" || c.Water.DollarsPerGallon != 0.011 || len(c.Heating) != 1 {

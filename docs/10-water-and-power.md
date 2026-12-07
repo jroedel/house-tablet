@@ -123,7 +123,11 @@ it read for ten minutes:
 Indoor is the meter less irrigation in the same hour, never below zero.
 Degree-days are counted on the month's whole days, from the mean of each
 day's hours, against 65 °F. A month the meter has no record of shows no
-comparison rather than a comparison with zero.
+comparison rather than a comparison with zero. A meter whose statistics
+an integration imports starts its sum at the register, and Home Assistant
+answers the first hour it ever has with the whole register as its change:
+that hour isn't counted, its use being unknown, so a meter added mid-month
+counts from its second hour (found going live, 6 Dec 2026).
 
 ## Open questions
 
