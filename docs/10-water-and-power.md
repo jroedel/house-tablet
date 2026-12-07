@@ -23,6 +23,15 @@ and the heating's propane last, if at all.
   irrigation controller has its own flow meter, so **indoor = the meter
   minus irrigation**, hour by hour (Jeff, 30 Nov 2026). Irrigation is most
   of the summer's water, so a month's total says little without the split.
+- **Indoor water is the house's** (Jeff, 7 Dec 2026): when the irrigation
+  is measured, Home shows indoor water ("Indoor water this month"), and
+  every gallons-a-day comparison, on Home and on the water screen, is of
+  indoor water, so the Fathers see the water they are responsible for. The
+  irrigation is on the water screen, beside it. A past month the
+  irrigation has no record of isn't compared: the meter alone would be
+  irrigation and all. Indoor water is counted only over the hours the
+  meter has reported: the irrigation's record is current, the meter's up
+  to a day behind.
 - **What it shows** (not how; doc 05 and doc 06 decide that):
   - gallons month to date, indoor and irrigation apart;
   - **gallons a day** against last month's and against the same month
@@ -133,7 +142,7 @@ it read for ten minutes:
 | Setting | A statistic of | Today |
 |---|---|---|
 | `water.meter` | the city meter, gallons, rising | built (5 Dec 2026) |
-| `water.irrigation` | the controller's flow, gallons, rising | **asked of the site**, if not already a statistic |
+| `water.irrigation` | the controller's flow, gallons, rising | **in the site** (7 Dec 2026): an external statistic, every hour from June 2025, zeros included, filled from the controller's runs |
 | `heating` | each system's 0/1 sensor, a measurement: the hourly means add up to the hours it ran | **in the site** (`sensor.heating_<system>_system`); read as means rather than asking for counters, which would start from zero (Jeff, 6 Dec 2026) |
 | `cooling` | the same for the cooling, each system's 0/1 sensor beside its heating one | **in the site**, since 30 Nov 2026; built (6 Dec 2026), **asked of the site** to name them in the house setting |
 | `outdoor` | the outdoor temperature, a measurement | **asked of the site**: the forecast's temperature as a sensor with statistics, until the outdoor thermometer speaks again |

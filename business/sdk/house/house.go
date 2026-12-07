@@ -129,6 +129,12 @@ type Month struct {
 	// AsOf is when Home Assistant was read.
 	AsOf time.Time
 
+	// Indoor is whether Value and LastWhole are indoor water, the meter
+	// less the irrigation hour by hour (IndoorHour): set when the house
+	// names its irrigation, so Home shows the water the house itself is
+	// responsible for (Jeff, 7 Dec 2026).
+	Indoor bool
+
 	// LastWhole is the whole of last month: for water, what this month's
 	// gallons a day are compared with (Jeff, 7 Dec 2026, docs/10); for
 	// run hours, what tells the season on the 1st, before anything has run.
@@ -662,12 +668,35 @@ func (h *House) readStats(ctx context.Context, conn *hass.Conn) {
 		return m, nil
 	}
 
-	var water []string
-	if id := h.set.Config.Water.Meter; id != "" {
-		water = []string{id}
+	// Water: the meter alone, or indoor when the irrigation is named. Last
+	// month's indoor water needs the irrigation's record of last month as
+	// well as the meter's: without it, the meter alone would be compared
+	// with indoor water, irrigation and all.
+	readWater := func() (Month, error) {
+		meter, irr := h.set.Config.Water.Meter, h.set.Config.Water.Irrigation
+		switch {
+		case meter == "":
+			return Month{}, nil
+		case irr == "":
+			return read([]string{meter}, "change")
+		}
+
+		ids := []string{meter, irr}
+		this, err := hourly(ctx, conn, ids, thisStart, now, "change")
+		if err != nil {
+			return Month{}, err
+		}
+		v, newest := indoor(this[meter], this[irr])
+		m := Month{Known: true, Indoor: true, Value: v, Newest: newest, AsOf: h.set.Now()}
+
+		if last, err := hourly(ctx, conn, ids, lastStart, thisStart, "change"); err == nil && len(last[meter]) > 0 && len(last[irr]) > 0 {
+			m.LastWhole, _ = indoor(last[meter], last[irr])
+			m.HasLastWhole = true
+		}
+		return m, nil
 	}
 
-	w, werr := read(water, "change")
+	w, werr := readWater()
 	ht, herr := read(h.set.Config.Heating, "mean")
 	ct, cerr := read(h.set.Config.Cooling, "mean")
 
@@ -700,13 +729,54 @@ func MonthWindows(now time.Time) (thisStart, lastStart time.Time) {
 	return thisStart, thisStart.AddDate(0, -1, 0)
 }
 
-// sumStat adds up the statistics ids between start and end, hour by hour:
-// kind "change" for a counter (the water meter, in gallons: Home Assistant
-// converts), "mean" for a 0/1 sensor, whose hourly mean is the share of the
-// hour it was on, so the sum is the hours it ran. A counter's first row is
-// left out when it is the statistic's first ever (FirstChangeKnown). newest
-// is the end of the newest hour with a value, zero when there is none.
+// IndoorHour is an hour's indoor water: the meter's gallons less the
+// irrigation's, never below zero. The two meters don't agree to the gallon
+// (the house meter counts about 96% of what the irrigation's does), and an
+// hour where irrigation read a little more than the house meter is an hour
+// of no indoor use, not of negative use.
+func IndoorHour(meter, irrigation float64) float64 { return max(0, meter-irrigation) }
+
+// indoor is the indoor water of the hours the meter has, and the end of
+// its newest. Only the meter's hours: the irrigation's statistic is
+// current, the meter's up to a day behind, and the irrigation of an hour
+// the meter hasn't reported yet is in none of the meter's water.
+func indoor(meter, irrigation map[int64]float64) (total float64, newest time.Time) {
+	for start, g := range meter {
+		total += IndoorHour(g, irrigation[start])
+		if end := time.UnixMilli(start).Add(time.Hour); end.After(newest) {
+			newest = end
+		}
+	}
+	return total, newest
+}
+
+// sumStat adds up the statistics ids between start and end (hourly), and
+// newest is the end of the newest hour with a value, zero when there is
+// none.
 func sumStat(ctx context.Context, conn *hass.Conn, ids []string, start, end time.Time, kind string) (total float64, newest time.Time, err error) {
+	byID, err := hourly(ctx, conn, ids, start, end, kind)
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	for _, hours := range byID {
+		for start, v := range hours {
+			total += v
+			if end := time.UnixMilli(start).Add(time.Hour); end.After(newest) {
+				newest = end
+			}
+		}
+	}
+	return total, newest, nil
+}
+
+// hourly is the statistics ids between start and end, hour by hour, by id
+// and then by the hour's start in milliseconds: kind "change" for a counter
+// (the water meter, in gallons: Home Assistant converts), "mean" for a 0/1
+// sensor, whose hourly mean is the share of the hour it was on, so the sum
+// is the hours it ran. An hour with no value is left out, and so is a
+// counter's first row when it is the statistic's first ever
+// (FirstChangeKnown).
+func hourly(ctx context.Context, conn *hass.Conn, ids []string, start, end time.Time, kind string) (map[string]map[int64]float64, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
@@ -724,7 +794,7 @@ func sumStat(ctx context.Context, conn *hass.Conn, ids []string, start, end time
 		"units":         map[string]string{"volume": "gal"},
 	})
 	if err != nil {
-		return 0, time.Time{}, err
+		return nil, err
 	}
 
 	type answer struct {
@@ -735,14 +805,16 @@ func sumStat(ctx context.Context, conn *hass.Conn, ids []string, start, end time
 	}
 	var rows map[string][]answer
 	if err := json.Unmarshal(raw, &rows); err != nil {
-		return 0, time.Time{}, err
+		return nil, err
 	}
 
+	out := map[string]map[int64]float64{}
 	for id, rs := range rows {
 		// In order of time, which Home Assistant answers in anyway: which
 		// row is first matters to FirstChangeKnown.
 		slices.SortFunc(rs, func(a, b answer) int { return cmp.Compare(a.Start, b.Start) })
 
+		hours := map[int64]float64{}
 		for i, r := range rs {
 			v := r.Change
 			if kind == "mean" {
@@ -751,21 +823,19 @@ func sumStat(ctx context.Context, conn *hass.Conn, ids []string, start, end time
 			if kind == "change" && i == 0 {
 				known, err := FirstChangeKnown(ctx, conn, id, start, r.Change, r.Sum)
 				if err != nil {
-					return 0, time.Time{}, err
+					return nil, err
 				}
 				if !known {
 					v = nil
 				}
 			}
 			if v != nil {
-				total += *v
-				if end := time.UnixMilli(int64(r.Start)).Add(time.Hour); end.After(newest) {
-					newest = end
-				}
+				hours[int64(r.Start)] += *v
 			}
 		}
+		out[id] = hours
 	}
-	return total, newest, nil
+	return out, nil
 }
 
 // Commander sends Home Assistant one command and returns its result: a

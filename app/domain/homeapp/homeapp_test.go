@@ -96,6 +96,21 @@ func TestTheSide(t *testing.T) {
 	}
 }
 
+// With the irrigation measured, Home's water is indoor water, and says so.
+func TestIndoorWaterOnHome(t *testing.T) {
+	now := time.Date(2026, 12, 7, 9, 55, 0, 0, chicago)
+	m := house.Month{Known: true, Indoor: true, Value: 4536, Newest: time.Date(2026, 12, 7, 0, 0, 0, 0, chicago), LastWhole: 21630, HasLastWhole: true}
+	w := view(now, house.Snapshot{Status: house.Connected, Water: m}, chicago).Side[0]
+	if w.Label != "Indoor water this month" || w.Value != "4,536" || w.Note != "5% more a day than November" {
+		t.Errorf("indoor water: %+v", w)
+	}
+
+	m.Indoor = false
+	if w := view(now, house.Snapshot{Status: house.Connected, Water: m}, chicago).Side[0]; w.Label != "Water this month" {
+		t.Errorf("the meter alone: %+v", w)
+	}
+}
+
 // Gallons a day against the whole of last month (Jeff, 7 Dec 2026), and
 // the meter's newest reading always.
 func TestTheWaterNote(t *testing.T) {
