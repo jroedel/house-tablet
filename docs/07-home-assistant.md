@@ -21,7 +21,7 @@ a non-admin user for it.
     so a new alert needs no new release;
   - water and power (doc 10): Home Assistant's long-term statistics (the
     hourly sums and means it keeps forever), read over the websocket for
-    month-to-date and last year's same day; the outdoor temperature and
+    month-to-date and last month and last year whole; the outdoor temperature and
     the heating and cooling run time for the rating;
   - the weather for Home (doc 05): the forecast service's weather entity,
     already in HA. Since HA stopped keeping the forecast on the entity,

@@ -183,8 +183,8 @@ func TestMonthSoFar(t *testing.T) {
 		return map[string]any{"start": float64(t.UnixMilli()), "end": float64(t.Add(time.Hour).UnixMilli()), "change": change}
 	}
 
-	// This month: 1,000 + 1,870. Last month: 2,000 by the 5th at 10:42,
-	// and 9,000 more after, which must not count.
+	// This month: 1,000 + 1,870, the newest reading the hour to 9:00 on the
+	// 4th. Last month: 2,000 + 9,000, the whole of it.
 	fake.SetStatistics(meter, []map[string]any{
 		hour(time.Date(2026, 12, 1, 8, 0, 0, 0, chicago), 1000),
 		hour(time.Date(2026, 12, 4, 8, 0, 0, 0, chicago), 1870),
@@ -202,8 +202,8 @@ func TestMonthSoFar(t *testing.T) {
 	}
 	fake.SetStatistics(heat, heating)
 
-	// The cooling ran three whole hours on 20 November, after last month's
-	// same point: none this month, none to compare with, but in season.
+	// The cooling ran three whole hours on 20 November: none this month,
+	// but in season.
 	var cooling []map[string]any
 	for i := range 3 {
 		r := hour(time.Date(2026, 11, 20, 14+i, 0, 0, 0, chicago), 0)
@@ -216,13 +216,16 @@ func TestMonthSoFar(t *testing.T) {
 	eventually(t, h, "the month's water", func(s house.Snapshot) bool { return s.Water.Known && s.Heating.Known && s.Cooling.Known })
 
 	s := h.Snapshot()
-	if s.Water.Value != 2870 || !s.Water.HasLastMonth || s.Water.LastMonth != 2000 {
-		t.Errorf("water: %+v; want 2870 against 2000", s.Water)
+	if s.Water.Value != 2870 || !s.Water.HasLastWhole || s.Water.LastWhole != 11000 {
+		t.Errorf("water: %+v; want 2870 against 11,000", s.Water)
+	}
+	if want := time.Date(2026, 12, 4, 9, 0, 0, 0, chicago); !s.Water.Newest.Equal(want) {
+		t.Errorf("water's newest reading %v, want %v", s.Water.Newest, want)
 	}
 	if s.Heating.Value != 14 || s.Heating.LastWhole != 0 || !s.Heating.InSeason() {
 		t.Errorf("heating: %+v; want 14 hours, in season", s.Heating)
 	}
-	if s.Cooling.Value != 0 || s.Cooling.LastMonth != 0 || s.Cooling.LastWhole != 3 || !s.Cooling.InSeason() {
+	if s.Cooling.Value != 0 || !s.Cooling.Newest.IsZero() || s.Cooling.LastWhole != 3 || !s.Cooling.InSeason() {
 		t.Errorf("cooling: %+v; want 0 hours, 3 last month, in season", s.Cooling)
 	}
 }

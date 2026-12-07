@@ -1,8 +1,8 @@
 // Package usageapp is Water and power (docs/10;
-// design/mockups/screens-calm.html, "water"): water this month against
-// last month and last year to the same day, indoor and irrigation apart,
-// about what it costs, and yesterday hour by hour; the heating's run hours;
-// power, once there is a source.
+// design/mockups/screens-calm.html, "water"): water this month, indoor and
+// irrigation apart, about what it costs, its gallons a day against last
+// month's and last year's, and yesterday hour by hour; the heating's and
+// the cooling's run hours; power, once there is a source.
 //
 // The bars and the hourly plot are SVG, drawn here with their sizes as
 // attributes. The mockup sized them with inline styles, which the page's
@@ -185,7 +185,7 @@ func (a *App) unreachable(err error) string {
 }
 
 const (
-	barMax  = 320 // px: the longest of the three bars
+	barMax  = 280 // px: the longest of the three bars, leaving room for "1,234 a day"
 	barH    = 24
 	plotW   = 600
 	plotH   = 70
@@ -210,17 +210,25 @@ func (a *App) water(rep usagebus.Report, now time.Time) *WaterView {
 		v.Split, v.Indoor, v.Irrigation = true, page.Thousands(wr.Indoor), page.Thousands(wr.Irrigation)
 	}
 
-	// The comparison only when there is one: a single bar says nothing.
-	by := "by the " + ordinal(rep.Day)
-	bars := []BarView{{Label: "This month", This: true, Value: page.Thousands(wr.Total)}}
-	values := []float64{wr.Total}
-	if wr.HasLastMonth {
-		bars = append(bars, BarView{Label: "Last month, " + by, Value: page.Thousands(wr.LastMonth)})
-		values = append(values, wr.LastMonth)
-	}
-	if wr.HasLastYear {
-		bars = append(bars, BarView{Label: "Last year, " + by, Value: page.Thousands(wr.LastYear)})
-		values = append(values, wr.LastYear)
+	// Gallons a day (Jeff, 7 Dec 2026, docs/10): this month over the time
+	// its readings cover, against the whole of last month and of this
+	// month a year ago, so the bars compare the same thing on any day of
+	// the month however late the meter is. None before a whole day of
+	// readings, and only when there is something to compare: a single bar
+	// says nothing.
+	var bars []BarView
+	var values []float64
+	if wr.HasPerDay {
+		bars = append(bars, BarView{Label: "This month", This: true, Value: perDay(wr.PerDay)})
+		values = append(values, wr.PerDay)
+		if wr.HasLastMonth {
+			bars = append(bars, BarView{Label: rep.Month.AddDate(0, -1, 0).Format("January"), Value: perDay(wr.LastMonth)})
+			values = append(values, wr.LastMonth)
+		}
+		if wr.HasLastYear {
+			bars = append(bars, BarView{Label: rep.Month.AddDate(-1, 0, 0).Format("January 2006"), Value: perDay(wr.LastYear)})
+			values = append(values, wr.LastYear)
+		}
 	}
 	if len(bars) > 1 {
 		peak := slices.Max(values)
@@ -344,18 +352,5 @@ func roundEnd(x, y, w, h float64) string {
 
 func f(v float64) string { return fmt.Sprintf("%.2f", v) }
 
-// ordinal is "5th", "1st", "22nd".
-func ordinal(n int) string {
-	suffix := "th"
-	if n%100 < 11 || n%100 > 13 {
-		switch n % 10 {
-		case 1:
-			suffix = "st"
-		case 2:
-			suffix = "nd"
-		case 3:
-			suffix = "rd"
-		}
-	}
-	return fmt.Sprintf("%d%s", n, suffix)
-}
+// perDay is gallons a day, as the bars say it: "675 a day".
+func perDay(g float64) string { return page.Thousands(g) + " a day" }

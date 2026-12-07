@@ -130,8 +130,8 @@ type Measure struct {
 	Label string // "Water this month"
 	Value string // "2,870", or words when Muted
 	Unit  string // "gallons"
-	Note  string // "6% less than last month so far"
-	AsOf  string // "As of 9:15 this morning", when stale
+	Note  string // "6% less a day than November"
+	AsOf  string // "Last reading 6:00 a.m." for water; "As of 9:15 this morning" for the rest, when stale
 	Muted bool   // a value in words: "Not connected yet"
 }
 
@@ -192,11 +192,17 @@ func view(now time.Time, s house.Snapshot, loc *time.Location) View {
 	switch {
 	case s.Water.Known:
 		water.Value = page.Thousands(s.Water.Value)
-		if s.Water.HasLastMonth {
-			water.Note = compare(s.Water.Value, s.Water.LastMonth)
-		}
-		if v.Stale {
-			water.AsOf = asOf(s.Water.AsOf.In(loc), now)
+		water.Note = waterNote(s.Water, now)
+
+		// Always, because the meter reports a few times a day: without it
+		// a total that hasn't moved since last night reads as the house
+		// using nothing. The newest reading, not when Home Assistant was
+		// read, which is what "As of" says elsewhere: the reading is the
+		// age that matters, and the corner already says when Home
+		// Assistant can't be reached.
+		water.AsOf = "No readings yet this month"
+		if !s.Water.Newest.IsZero() {
+			water.AsOf = "Last reading " + page.When(s.Water.Newest.In(loc), now)
 		}
 	default:
 		water.Value, water.Unit, water.Muted = "Not read yet", "", true
@@ -297,10 +303,24 @@ func weather(w house.Weather) *Weather {
 
 func degrees(f float64) string { return strconv.Itoa(int(math.Round(f))) + "°" }
 
-// compare is this month against last month by the same day, in words: a
-// difference within 2% is "about the same", so it doesn't flicker on noise
-// (docs/10's rating, the same rule).
-func compare(this, last float64) string {
+// waterNote is this month's gallons a day against last month's, in words
+// (Jeff, 7 Dec 2026, docs/10): this month over the time its readings cover,
+// last month over the whole of it (house.PerDay). Nothing before a whole
+// day of readings, or with no record of last month.
+func waterNote(m house.Month, now time.Time) string {
+	thisStart, lastStart := house.MonthWindows(now)
+	this, ok := house.PerDay(m.Value, thisStart, m.Newest)
+	if !ok || !m.HasLastWhole {
+		return ""
+	}
+	last, _ := house.PerDay(m.LastWhole, lastStart, thisStart)
+	return compare(this, last, lastStart.Format("January"))
+}
+
+// compare is a day's use this month against a day's use in month, in
+// words: a difference within 2% is "about the same", so it doesn't flicker
+// on noise (docs/10's rating, the same rule).
+func compare(this, last float64, month string) string {
 	if last <= 0 {
 		return ""
 	}
@@ -308,11 +328,11 @@ func compare(this, last float64) string {
 	pct := (this - last) / last * 100
 	switch {
 	case math.Abs(pct) < 2:
-		return "About the same as last month so far"
+		return "About the same as " + month
 	case pct < 0:
-		return fmt.Sprintf("%d%% less than last month so far", int(math.Round(-pct)))
+		return fmt.Sprintf("%d%% less a day than %s", int(math.Round(-pct)), month)
 	default:
-		return fmt.Sprintf("%d%% more than last month so far", int(math.Round(pct)))
+		return fmt.Sprintf("%d%% more a day than %s", int(math.Round(pct)), month)
 	}
 }
 

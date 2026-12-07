@@ -57,8 +57,12 @@ func TestTheSide(t *testing.T) {
 	now := time.Date(2026, 12, 5, 10, 42, 0, 0, chicago)
 	asOf := time.Date(2026, 12, 5, 9, 15, 0, 0, chicago)
 	s := house.Snapshot{
-		Status:  house.Connected,
-		Water:   house.Month{Known: true, Value: 2870.4, LastMonth: 3050, HasLastMonth: true, AsOf: asOf},
+		Status: house.Connected,
+		// The meter's newest reading the hour to 6:00, 4 days and 6 hours
+		// into the month: 2,870.4 over 102 hours is 675 a day, against
+		// November's 720 (21,630 over its 721 hours).
+		Water: house.Month{Known: true, Value: 2870.4, Newest: time.Date(2026, 12, 5, 6, 0, 0, 0, chicago),
+			LastWhole: 21630, HasLastWhole: true, AsOf: asOf},
 		Heating: house.Month{Known: true, Value: 14, AsOf: asOf},
 		Weather: house.Weather{Known: true, Condition: "partlycloudy", High: 64.4, Low: 40.6, HasLow: true},
 	}
@@ -67,7 +71,7 @@ func TestTheSide(t *testing.T) {
 	if v.Stale || len(v.Side) != 3 {
 		t.Fatalf("connected: stale %v, side %+v", v.Stale, v.Side)
 	}
-	if w := v.Side[0]; w.Value != "2,870" || w.Unit != "gallons" || w.Note != "6% less than last month so far" || w.AsOf != "" {
+	if w := v.Side[0]; w.Value != "2,870" || w.Unit != "gallons" || w.Note != "6% less a day than November" || w.AsOf != "Last reading 6:00 a.m." {
 		t.Errorf("water: %+v", w)
 	}
 	if h := v.Side[1]; h.Value != "14" || h.Unit != "hours" {
@@ -82,8 +86,41 @@ func TestTheSide(t *testing.T) {
 
 	s.Status = house.Unreachable
 	v = view(now, s, chicago)
-	if !v.Stale || v.Side[0].AsOf != "As of 9:15 this morning" || v.Side[0].Value != "2,870" {
+	// Out of reach, the water still says its newest reading: that is its
+	// age, whenever Home Assistant was last read. The heating says when.
+	if !v.Stale || v.Side[0].AsOf != "Last reading 6:00 a.m." || v.Side[0].Value != "2,870" {
 		t.Errorf("out of reach: stale %v, water %+v", v.Stale, v.Side[0])
+	}
+	if v.Side[1].AsOf != "As of 9:15 this morning" {
+		t.Errorf("out of reach: heating %+v", v.Side[1])
+	}
+}
+
+// Gallons a day against the whole of last month (Jeff, 7 Dec 2026), and
+// the meter's newest reading always.
+func TestTheWaterNote(t *testing.T) {
+	now := time.Date(2026, 12, 7, 9, 55, 0, 0, chicago)
+	month := func(value float64, newest time.Time) house.Month {
+		return house.Month{Known: true, Value: value, Newest: newest, LastWhole: 21630, HasLastWhole: true}
+	}
+
+	cases := []struct {
+		name       string
+		m          house.Month
+		note, read string
+	}{
+		{"six days, 756 a day", month(4536, time.Date(2026, 12, 7, 0, 0, 0, 0, chicago)), "5% more a day than November", "Last reading 12:00 a.m."},
+		{"about the same", month(4350, time.Date(2026, 12, 7, 1, 0, 0, 0, chicago)), "About the same as November", "Last reading 1:00 a.m."},
+		{"a reading from yesterday", month(3000, time.Date(2026, 12, 6, 18, 0, 0, 0, chicago)), "28% less a day than November", "Last reading yesterday, 6:00 p.m."},
+		{"less than a day of readings", month(300, time.Date(2026, 12, 1, 9, 0, 0, 0, chicago)), "", "Last reading Tuesday, 9:00 a.m."},
+		{"no reading yet", house.Month{Known: true, LastWhole: 21630, HasLastWhole: true}, "", "No readings yet this month"},
+		{"no record of last month", house.Month{Known: true, Value: 4536, Newest: time.Date(2026, 12, 7, 0, 0, 0, 0, chicago)}, "", "Last reading 12:00 a.m."},
+	}
+	for _, c := range cases {
+		v := view(now, house.Snapshot{Status: house.Connected, Water: c.m}, chicago)
+		if w := v.Side[0]; w.Note != c.note || w.AsOf != c.read {
+			t.Errorf("%s: note %q, %q; want %q, %q", c.name, w.Note, w.AsOf, c.note, c.read)
+		}
 	}
 }
 
@@ -166,12 +203,12 @@ func TestWords(t *testing.T) {
 		this, last float64
 		want       string
 	}{
-		{2870, 3050, "6% less than last month so far"},
-		{3100, 3050, "About the same as last month so far"},
-		{3500, 3050, "15% more than last month so far"},
+		{2870, 3050, "6% less a day than November"},
+		{3100, 3050, "About the same as November"},
+		{3500, 3050, "15% more a day than November"},
 		{100, 0, ""},
 	} {
-		if got := compare(c.this, c.last); got != c.want {
+		if got := compare(c.this, c.last, "November"); got != c.want {
 			t.Errorf("compare(%v, %v) = %q; want %q", c.this, c.last, got, c.want)
 		}
 	}

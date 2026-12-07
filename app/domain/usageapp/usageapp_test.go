@@ -36,7 +36,8 @@ func report() usagebus.Report {
 	r := usagebus.Report{Month: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Day: 5, AsOf: now}
 	r.Water = usagebus.Water{
 		Configured: true, Total: 2870, Indoor: 2310, Irrigation: 560, HasIrrigation: true,
-		Dollars: 31, HasDollars: true, LastMonth: 3050, HasLastMonth: true, LastYear: 2940, HasLastYear: true,
+		Dollars: 31, HasDollars: true, PerDay: 675, HasPerDay: true,
+		LastMonth: 720, HasLastMonth: true, LastYear: 1210, HasLastYear: true,
 		LastReading: time.Date(2026, 12, 5, 6, 0, 0, 0, time.UTC),
 	}
 	for h := range 24 {
@@ -78,7 +79,7 @@ func TestTheScreen(t *testing.T) {
 	body := render(t, stub{configured: true, rep: report()}, status(house.Connected))
 	for _, want := range []string{
 		"Water, 1 to 5 December", "2,870", "gallons, about $31", "2,310", "560",
-		"Last month, by the 5th", "3,050", "Last year, by the 5th", "2,940",
+		"This month", "675 a day", "November", "720 a day", "December 2025", "1,210 a day",
 		"Last reading 6:00 a.m.", "5 a.m.: 5 gallons indoor, 48 irrigation", "midnight", "noon", "6 p.m.",
 		"On 68 degree-days of cold.", "Cooling this month", "No hot days yet this month.", "Not connected yet. Daily use and cost",
 	} {
@@ -91,6 +92,18 @@ func TestTheScreen(t *testing.T) {
 	}
 	if strings.Contains(body, "style=") {
 		t.Error("an inline style: the page's policy refuses it")
+	}
+}
+
+// Before a whole day of readings, no bars: a few hours' average is noise.
+func TestNoBarsBeforeAWholeDay(t *testing.T) {
+	t.Parallel()
+
+	r := report()
+	r.Water.PerDay, r.Water.HasPerDay = 0, false
+	body := render(t, stub{configured: true, rep: r}, status(house.Connected))
+	if strings.Contains(body, "a day</span>") || strings.Contains(body, `class="cmp"`) {
+		t.Error("bars before a whole day of readings")
 	}
 }
 
@@ -162,12 +175,6 @@ func TestThePlot(t *testing.T) {
 
 func TestWords(t *testing.T) {
 	t.Parallel()
-
-	for n, want := range map[int]string{1: "1st", 2: "2nd", 3: "3rd", 4: "4th", 11: "11th", 12: "12th", 13: "13th", 21: "21st", 22: "22nd", 31: "31st"} {
-		if got := ordinal(n); got != want {
-			t.Errorf("ordinal(%d) = %q", n, got)
-		}
-	}
 
 	for _, c := range []struct {
 		t    time.Time

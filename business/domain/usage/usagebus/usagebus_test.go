@@ -164,17 +164,19 @@ func TestTheMonthAgainstItself(t *testing.T) {
 		t.Errorf("dollars %v", w.Dollars)
 	}
 
-	// Last month and last year run to the 5th at 10:30, where this month's
-	// meter stops at 8:00: the comparison is of the same span of the
-	// calendar, and the meter being late shows as this month being lower.
-	// Each counts the hours that began before the 5th at 10:30, a year and
-	// a month ago; 1 November 2026 had 25 of them.
-	hoursTo := func(start, end time.Time) float64 { return math.Ceil(end.Sub(start).Hours()) }
-	if want := 10 * hoursTo(time.Date(2026, 11, 1, 0, 0, 0, 0, chicago), time.Date(2026, 11, 5, 10, 30, 0, 0, chicago)); !w.HasLastMonth || !near(w.LastMonth, want) {
-		t.Errorf("last month %v (has %v), want %v", w.LastMonth, w.HasLastMonth, want)
+	// Gallons a day: this month over the time its readings cover, to 8:00
+	// on the 5th, not to 10:30, so the meter being late doesn't read as
+	// using less; last month and last year over the whole month (November
+	// 2026 has 721 hours, its clocks put back on the 1st). Ten gallons an
+	// hour throughout is 240 a day in all three.
+	if !w.HasPerDay || !near(w.PerDay, 240) {
+		t.Errorf("this month %v a day (has %v), want 240", w.PerDay, w.HasPerDay)
 	}
-	if want := 10 * hoursTo(time.Date(2025, 12, 1, 0, 0, 0, 0, chicago), time.Date(2025, 12, 5, 10, 30, 0, 0, chicago)); !w.HasLastYear || !near(w.LastYear, want) {
-		t.Errorf("last year %v (has %v), want %v", w.LastYear, w.HasLastYear, want)
+	if !w.HasLastMonth || !near(w.LastMonth, 240) {
+		t.Errorf("last month %v a day (has %v), want 240", w.LastMonth, w.HasLastMonth)
+	}
+	if !w.HasLastYear || !near(w.LastYear, 240) {
+		t.Errorf("last year %v a day (has %v), want 240", w.LastYear, w.HasLastYear)
 	}
 
 	if len(w.Yesterday) != 24 {
@@ -290,7 +292,7 @@ func TestYearWindow(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct{ now, start, end time.Time }{
-		{time.Date(2026, 12, 5, 10, 30, 0, 0, time.UTC), time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2025, 12, 5, 10, 30, 0, 0, time.UTC)},
+		{time.Date(2026, 12, 5, 10, 30, 0, 0, time.UTC), time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)},
 		{time.Date(2028, 2, 29, 9, 0, 0, 0, time.UTC), time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)},
 	}
 	for _, c := range cases {

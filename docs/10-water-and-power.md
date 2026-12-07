@@ -3,8 +3,9 @@
 Status: agreed (Jeff, 6 Dec 2026).
 
 How much water and power the house uses, measured against itself: this
-month so far against the same day last month and last year, in gallons,
-kWh and dollars (Jeff, 30 Nov 2026). Calendar months are the yardstick
+month so far against last month and last year, in gallons, kWh and dollars
+(Jeff, 30 Nov 2026); for water, a day's use against a day's use (Jeff,
+7 Dec 2026; below). Calendar months are the yardstick
 because they are fixed, and the bills come in them. Jeff calls this
 **ecological monitoring**: the point is to use less, and to see whether a
 change worked.
@@ -23,8 +24,24 @@ and the heating's propane last, if at all.
   minus irrigation**, hour by hour (Jeff, 30 Nov 2026). Irrigation is most
   of the summer's water, so a month's total says little without the split.
 - **What it shows** (not how; doc 05 and doc 06 decide that):
-  - gallons month to date, indoor and irrigation apart, against the same
-    day last month and last year;
+  - gallons month to date, indoor and irrigation apart;
+  - **gallons a day** against last month's and against the same month
+    last year (Jeff, 7 Dec 2026, in place of "against the same day"):
+    - this month's gallons over the time its readings cover, up to the
+      newest one, not up to now; last month and last year over the whole
+      month;
+    - why: the house doesn't use more at the start of a month than at the
+      end, so the question is whether it is using more than usual, not
+      more than it had by the same date. And the meter reports a few times
+      a day (at weekends once), so a total up to the newest reading against
+      last month's up to now's date always leaned towards "less";
+    - nothing before a whole day of readings: on the 1st a few hours'
+      average is noise, one laundry morning reading as "40% more";
+    - on Home, "5% more a day than November", and within 2% "About the
+      same as November";
+  - **the newest reading**, always: "Last reading 6:00 a.m.", on Home
+    under the comparison and on the water screen. A total that hasn't moved
+    since last night otherwise reads as the house using nothing;
   - dollars month to date, from the utility's rates;
   - the day's use, so a normal night and an unusual one can be told apart.
 - **What it feeds:** the water alerts (doc 09): the meter box freeze, a
@@ -169,3 +186,7 @@ counts from its second hour (found going live, 6 Dec 2026).
    heating degree-days between them, which is enough for a yearly line and
    nothing finer. Until then the heating's run hours per degree-day
    (above) need no fuel data at all.
+7. **Power a day, like water?** Water compares a day's use with a day's
+   use over whole months (7 Dec 2026). Power is written above as "against
+   the same day", and its utility data is also about a day late, so the
+   same reasons would apply. Decided when power is built.
