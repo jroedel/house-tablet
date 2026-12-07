@@ -202,6 +202,10 @@ run: ## Run the Go core on this machine and print the address to open (make run;
 # also suits, so this costs nothing on the wall and keeps the build from
 # depending on whichever default an NDK release ships with.
 #
+# Both processors, unless a target names one: the update test binds and
+# builds x86_64 alone, the emulator's, which halves the work before it.
+AAR_TARGETS ?= android/arm64,android/amd64
+
 # gomobile and gobind are tool lines in go.mod, so the version that binds the
 # core is the one the repository names, here and in CI alike. gomobile looks
 # for gobind on PATH, so both are built into bin/ and bin/ goes first.
@@ -213,7 +217,7 @@ bin/gomobile bin/gobind: go.mod go.sum
 aar: bin/gomobile bin/gobind ## Bind the Go core (mobile/) into build/core.aar, for the tablet (arm64) and the emulator (x86_64)
 	@mkdir -p build
 	PATH="$(CURDIR)/bin:$$PATH" bin/gomobile bind \
-		-target=android/arm64,android/amd64 -androidapi $(ANDROID_API) \
+		-target=$(AAR_TARGETS) -androidapi $(ANDROID_API) \
 		-ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" \
 		-javapkg $(JAVA_PKG) -o $(AAR) ./mobile
 	@ls -l $(AAR)
@@ -296,24 +300,31 @@ E2E                  := build/e2e
 APK_X86              := android/app/build/outputs/apk/debug/app-x86_64-debug.apk
 
 .PHONY: update-e2e e2e-apks
-update-e2e: ## The updater's test in an Android emulator (needs KVM; about five minutes)
+update-e2e: ## The updater's test in an Android emulator (needs KVM; about two minutes)
 	@mkdir -p $(E2E)
 	@if [ -n "$(E2E_SERIAL)" ]; then \
-		$(MAKE) --no-print-directory e2e-apks && $(MAKE) --no-print-directory e2e-run SERIAL=$(E2E_SERIAL); \
+		$(MAKE) --no-print-directory $(E2E_APKS) && $(MAKE) --no-print-directory e2e-run SERIAL=$(E2E_SERIAL); \
 	else \
 		scripts/emulator launch || exit 1; \
-		$(MAKE) --no-print-directory e2e-apks && \
+		$(MAKE) --no-print-directory $(E2E_APKS) && \
 		serial=$$(scripts/emulator await) && \
 		$(MAKE) --no-print-directory e2e-run SERIAL=$$serial; \
 		status=$$?; scripts/emulator stop; exit $$status; \
 	fi
 
-# The three APKs the test installs: old, new, and new signed with another key.
-e2e-apks: aar
+# How update-e2e gets its APKs: built there and then, or, with
+# E2E_APKS=e2e-apks-wait, from a build e2e-apks-start began earlier.
+E2E_APKS             ?= e2e-apks
+
+# The three APKs the test installs: old, new, and new signed with another
+# key. The emulator's processor only: the core bound for x86_64 alone, and
+# the x86_64 APK alone.
+e2e-apks:
 	@mkdir -p $(E2E)
-	cd android && ./gradlew --quiet assembleDebug -PappVersion=$(E2E_OLD)
+	$(MAKE) --no-print-directory aar AAR_TARGETS=android/amd64
+	cd android && ./gradlew --quiet assembleDebug -Pabis=x86_64 -PappVersion=$(E2E_OLD)
 	cp $(APK_X86) $(E2E)/old.apk
-	cd android && ./gradlew --quiet assembleDebug -PappVersion=$(E2E_NEW)
+	cd android && ./gradlew --quiet assembleDebug -Pabis=x86_64 -PappVersion=$(E2E_NEW)
 	cp $(APK_X86) $(E2E)/new.apk
 	@[ -f $(E2E)/throwaway.pk8 ] || { \
 		openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=house-tablet update-e2e (throwaway)" \
@@ -321,6 +332,32 @@ e2e-apks: aar
 		openssl pkcs8 -topk8 -nocrypt -in $(E2E)/throwaway.pem -outform DER -out $(E2E)/throwaway.pk8; }
 	$(BUILD_TOOLS)/apksigner sign --key $(E2E)/throwaway.pk8 --cert $(E2E)/throwaway.crt \
 		--out $(E2E)/wrong-key.apk $(E2E)/new.apk
+
+# CI starts the APKs before it restores the emulator's image from its cache,
+# so the build (about a minute) and the restore (half a minute to a minute)
+# overlap instead of following each other; the step that runs the test then
+# waits for the build with e2e-apks-wait. The build's output goes to a file
+# and none of the step's own output is held open, so the step ends at once
+# and the build goes on in the background. The status file is emptied at the
+# start and holds the build's exit status at the end. A build that died
+# without writing it fails the wait rather than hanging it.
+.PHONY: e2e-apks-start e2e-apks-wait
+e2e-apks-start:
+	@mkdir -p $(E2E)
+	@: > $(E2E)/apks.status
+	@( $(MAKE) --no-print-directory e2e-apks > $(E2E)/apks.log 2>&1; echo $$? > $(E2E)/apks.status ) < /dev/null > /dev/null 2>&1 & \
+		echo $$! > $(E2E)/apks.pid
+	@echo "building the APKs in the background; the log will be $(E2E)/apks.log"
+
+e2e-apks-wait:
+	@while [ ! -s $(E2E)/apks.status ]; do \
+		if ! kill -0 $$(cat $(E2E)/apks.pid) 2>/dev/null && [ ! -s $(E2E)/apks.status ]; then \
+			cat $(E2E)/apks.log; echo "the APK build stopped without a status"; exit 1; \
+		fi; \
+		sleep 1; \
+	done
+	@cat $(E2E)/apks.log
+	@exit $$(cat $(E2E)/apks.status)
 
 .PHONY: e2e-run
 e2e-run:

@@ -112,7 +112,10 @@ the emulator's boot.
 - `ci.yml`: four jobs side by side. `lint` (vet here and for Android, gofmt,
   tidy, govulncheck); `test` (race tests, the pages' script tests);
   `android` (`make apk`, `make android-lint`); `update-e2e` (on KVM, a fresh
-  emulator, `make update-e2e` on this PR's debug builds).
+  emulator, `make update-e2e` on this PR's debug builds). `update-e2e` sets
+  how long CI takes, about three minutes (6 Dec 2026), so it builds the
+  emulator's x86_64 alone, and starts that build before restoring the
+  emulator's image from its cache, so the two overlap.
 - `release.yml`: the `ready` gate on `release-cert.sha256` and the two
   secrets; the version from `releaseversion`; the checks again; `make
   release-apks`, which builds the release APKs and signs them with
