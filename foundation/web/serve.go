@@ -21,6 +21,31 @@ const (
 	idleTimeout       = 90 * time.Second
 )
 
+// closingKey is where a request's context carries the server's closing
+// signal (Closing).
+type closingKey struct{}
+
+// Closing returns a channel that is closed when the server answering this
+// request begins to shut down. A stream meant to stay open (the page's
+// server-sent events) waits on it and ends, so that shutting down is not
+// held for the whole grace period by a connection that would never finish
+// on its own: http.Server.Shutdown waits for every connection to go idle,
+// and an open stream never does. Without it, every restart of the core (a
+// new configuration, an update) logged "shutdown did not finish in time"
+// and waited the full grace first.
+//
+// Why a channel of its own rather than cancelling the requests' context:
+// that would cancel every request in flight too, a Done halfway through
+// its call to Home Assistant among them, and those are what the grace
+// period is for. Only a stream that asks for this signal is ended by it.
+//
+// Outside Serve (a handler under httptest, say) it returns nil, which
+// never receives: the stream then ends when its request does, as before.
+func Closing(ctx context.Context) <-chan struct{} {
+	ch, _ := ctx.Value(closingKey{}).(<-chan struct{})
+	return ch
+}
+
 // Serve answers on ln until the context is cancelled or the listener fails,
 // then shuts down within grace.
 //
@@ -30,6 +55,9 @@ const (
 // Binding before serving also keeps stewards' point: a port that can't be had
 // is a startup error, not a failure discovered after a line claiming success.
 func Serve(ctx context.Context, log *slog.Logger, grace time.Duration, ln net.Listener, handler http.Handler) error {
+	closing := make(chan struct{})
+	base := context.WithValue(context.Background(), closingKey{}, (<-chan struct{})(closing))
+
 	srv := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: readHeaderTimeout,
@@ -40,7 +68,13 @@ func Serve(ctx context.Context, log *slog.Logger, grace time.Duration, ln net.Li
 		// net/http's own complaints go through the same logger as everything
 		// else, rather than to a bare stderr that nothing is tailing.
 		ErrorLog: slog.NewLogLogger(log.Handler(), slog.LevelWarn),
+
+		// Every request's context carries the closing signal (Closing).
+		BaseContext: func(net.Listener) context.Context { return base },
 	}
+
+	// Shutdown calls this as it begins, before it waits for connections.
+	srv.RegisterOnShutdown(func() { close(closing) })
 
 	// Buffered, so the goroutine reporting a failure during shutdown cannot
 	// block on a receiver that has already moved on.

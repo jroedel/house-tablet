@@ -11,6 +11,8 @@ package live
 import (
 	"net/http"
 	"time"
+
+	"github.com/jroedel/house-tablet/foundation/web"
 )
 
 // Changes is what the stream follows: a channel that receives when
@@ -32,7 +34,9 @@ const gap = 2 * time.Second
 // would end a stream that is meant to stay open.
 const writeWait = 10 * time.Second
 
-// Handler streams the changes until the page goes away.
+// Handler streams the changes until the page goes away or the server
+// shuts down (web.Closing). The page's EventSource redials after a break,
+// and after a restart the shell opens the new core anyway.
 func Handler(changes Changes) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		rc := http.NewResponseController(w)
@@ -50,6 +54,8 @@ func Handler(changes Changes) http.HandlerFunc {
 			}
 			return rc.Flush() == nil
 		}
+
+		closing := web.Closing(r.Context())
 
 		ch, stop := changes()
 		defer stop()
@@ -74,6 +80,9 @@ func Handler(changes Changes) http.HandlerFunc {
 					case <-r.Context().Done():
 						t.Stop()
 						return
+					case <-closing:
+						t.Stop()
+						return
 					}
 				}
 
@@ -92,6 +101,8 @@ func Handler(changes Changes) http.HandlerFunc {
 					return
 				}
 			case <-r.Context().Done():
+				return
+			case <-closing:
 				return
 			}
 		}
