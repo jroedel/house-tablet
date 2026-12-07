@@ -79,7 +79,7 @@ func TestTheScreen(t *testing.T) {
 	body := render(t, stub{configured: true, rep: report()}, status(house.Connected))
 	for _, want := range []string{
 		"Water, 1 to 5 December", "2,870", "gallons, about $31", "2,310", "560",
-		"This month", "675 a day", "November", "720 a day", "December 2025", "1,210 a day",
+		"Indoor water a day", "This month", "675 a day", "November", "720 a day", "December 2025", "1,210 a day",
 		"Last reading 6:00 a.m.", "5 a.m.: 5 gallons indoor, 48 irrigation", "midnight", "noon", "6 p.m.",
 		"On 68 degree-days of cold.", "Cooling this month", "No hot days yet this month.", "Not connected yet. Daily use and cost",
 	} {

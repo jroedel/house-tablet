@@ -68,7 +68,11 @@ type Water struct {
 	// its readings cover, up to the newest (house.PerDay), against the
 	// whole of last month and the whole of this month a year ago.
 	// HasPerDay is false before a whole day of readings; HasLastMonth and
-	// HasLastYear are false when the meter has no record then.
+	// HasLastYear are false when the meter has no record then. When the
+	// irrigation is measured, all three are indoor water, so the
+	// comparison is of the water the house itself is responsible for
+	// (Jeff, 7 Dec 2026), and a month the irrigation has no record of
+	// isn't compared.
 	PerDay                    float64
 	HasPerDay                 bool
 	LastMonth, LastYear       float64
@@ -175,18 +179,23 @@ func (b *Bus) read(ctx context.Context, now time.Time) (Report, error) {
 			r.Water.Dollars, r.Water.HasDollars = r.Water.Total*w.DollarsPerGallon, true
 		}
 
-		r.Water.PerDay, r.Water.HasPerDay = house.PerDay(r.Water.Total, thisStart, newest(cur[w.Meter]))
+		// Indoor when the irrigation is measured, the whole meter when not
+		// (split gives the whole meter as indoor then).
+		r.Water.PerDay, r.Water.HasPerDay = house.PerDay(r.Water.Indoor, thisStart, newest(cur[w.Meter]))
 
 		// A month the meter has no record of isn't a month of zero: a meter
-		// added last week has nothing to compare with, and says so.
-		if rows, err := b.hours(ctx, []string{w.Meter}, lastStart, thisStart, "change"); err == nil && len(rows[w.Meter]) > 0 {
-			total, _ := split(rows[w.Meter], nil)
-			r.Water.LastMonth, r.Water.HasLastMonth = house.PerDay(total, lastStart, thisStart)
+		// added last week has nothing to compare with, and says so. Nor,
+		// for indoor water, is a month the irrigation has no record of.
+		past := func(start, end time.Time) (float64, bool) {
+			rows, err := b.hours(ctx, ids, start, end, "change")
+			if err != nil || len(rows[w.Meter]) == 0 || (w.Irrigation != "" && len(rows[w.Irrigation]) == 0) {
+				return 0, false
+			}
+			_, in := split(rows[w.Meter], rows[w.Irrigation])
+			return house.PerDay(in, start, end)
 		}
-		if rows, err := b.hours(ctx, []string{w.Meter}, yearStart, yearEnd, "change"); err == nil && len(rows[w.Meter]) > 0 {
-			total, _ := split(rows[w.Meter], nil)
-			r.Water.LastYear, r.Water.HasLastYear = house.PerDay(total, yearStart, yearEnd)
-		}
+		r.Water.LastMonth, r.Water.HasLastMonth = past(lastStart, thisStart)
+		r.Water.LastYear, r.Water.HasLastYear = past(yearStart, yearEnd)
 
 		yest, err := b.hours(ctx, ids, today.AddDate(0, 0, -1), today, "change")
 		if err == nil {
@@ -315,10 +324,9 @@ func (b *Bus) hours(ctx context.Context, ids []string, start, end time.Time, kin
 }
 
 // split is the meter's total and its indoor part: hour by hour, the meter
-// less what the irrigation measured in the same hour, never below zero.
-// The two meters don't agree to the gallon, and an hour where irrigation
-// read a little more than the house meter is an hour of no indoor use, not
-// of negative use.
+// less what the irrigation measured in the same hour (house.IndoorHour),
+// and only over the hours the meter has, since the irrigation is current
+// and the meter up to a day behind.
 func split(meter, irrigation []row) (total, indoor float64) {
 	irr := map[int64]float64{}
 	for _, r := range irrigation {
@@ -332,7 +340,7 @@ func split(meter, irrigation []row) (total, indoor float64) {
 			continue
 		}
 		total += *r.Change
-		indoor += max(0, *r.Change-irr[r.Start.UnixMilli()])
+		indoor += house.IndoorHour(*r.Change, irr[r.Start.UnixMilli()])
 	}
 	return total, indoor
 }

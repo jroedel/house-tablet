@@ -2,6 +2,7 @@ package house_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -30,9 +31,14 @@ func config() house.Config {
 
 func start(t *testing.T, fake *hasstest.Server, token string, now time.Time) *house.House {
 	t.Helper()
+	return startWith(t, fake, token, now, config())
+}
+
+func startWith(t *testing.T, fake *hasstest.Server, token string, now time.Time, c house.Config) *house.House {
+	t.Helper()
 
 	h := house.New(house.Settings{
-		URL: fake.URL, Token: token, Config: config(), Location: chicago,
+		URL: fake.URL, Token: token, Config: c, Location: chicago,
 		Now:      func() time.Time { return now },
 		RetryMin: 20 * time.Millisecond, RetryMax: 50 * time.Millisecond, RetryRefused: 50 * time.Millisecond,
 	})
@@ -228,6 +234,68 @@ func TestMonthSoFar(t *testing.T) {
 	if s.Cooling.Value != 0 || !s.Cooling.Newest.IsZero() || s.Cooling.LastWhole != 3 || !s.Cooling.InSeason() {
 		t.Errorf("cooling: %+v; want 0 hours, 3 last month, in season", s.Cooling)
 	}
+}
+
+// With the irrigation named, Home's water is indoor water (Jeff, 7 Dec
+// 2026): the meter less the irrigation, hour by hour, never below zero, and
+// only over the hours the meter has.
+func TestIndoorWater(t *testing.T) {
+	const irr = "sensor.example_irrigation"
+	now := time.Date(2026, 12, 5, 10, 42, 0, 0, chicago)
+	hour := func(t time.Time, change float64) map[string]any {
+		return map[string]any{"start": float64(t.UnixMilli()), "end": float64(t.Add(time.Hour).UnixMilli()), "change": change}
+	}
+	c := config()
+	c.Water.Irrigation = irr
+
+	meterRows := []map[string]any{
+		hour(time.Date(2026, 12, 1, 8, 0, 0, 0, chicago), 1000),
+		hour(time.Date(2026, 12, 4, 8, 0, 0, 0, chicago), 1870),
+		hour(time.Date(2026, 11, 2, 8, 0, 0, 0, chicago), 2000),
+		hour(time.Date(2026, 11, 20, 8, 0, 0, 0, chicago), 9000),
+	}
+	// 300 of the 1st's 1,000; more than the meter on the 4th, which is no
+	// indoor water, not negative; and an hour the meter hasn't reported,
+	// which is in none of its water.
+	thisMonth := []map[string]any{
+		hour(time.Date(2026, 12, 1, 8, 0, 0, 0, chicago), 300),
+		hour(time.Date(2026, 12, 4, 8, 0, 0, 0, chicago), 2000),
+		hour(time.Date(2026, 12, 5, 9, 0, 0, 0, chicago), 500),
+	}
+
+	t.Run("with last month's irrigation", func(t *testing.T) {
+		fake := hasstest.New("t")
+		defer fake.Close()
+		fake.SetStatistics(meter, meterRows)
+		fake.SetStatistics(irr, append(slices.Clone(thisMonth), hour(time.Date(2026, 11, 20, 8, 0, 0, 0, chicago), 4000)))
+
+		h := startWith(t, fake, "t", now, c)
+		eventually(t, h, "the month's water", func(s house.Snapshot) bool { return s.Water.Known })
+
+		w := h.Snapshot().Water
+		if !w.Indoor || w.Value != 700 || !w.HasLastWhole || w.LastWhole != 7000 {
+			t.Errorf("water: %+v; want indoor 700 against 7,000", w)
+		}
+		if want := time.Date(2026, 12, 4, 9, 0, 0, 0, chicago); !w.Newest.Equal(want) {
+			t.Errorf("newest %v, want the meter's, %v", w.Newest, want)
+		}
+	})
+
+	// The irrigation with no record of November: last month isn't
+	// compared, since the meter alone would be irrigation and all.
+	t.Run("without", func(t *testing.T) {
+		fake := hasstest.New("t")
+		defer fake.Close()
+		fake.SetStatistics(meter, meterRows)
+		fake.SetStatistics(irr, thisMonth)
+
+		h := startWith(t, fake, "t", now, c)
+		eventually(t, h, "the month's water", func(s house.Snapshot) bool { return s.Water.Known })
+
+		if w := h.Snapshot().Water; !w.Indoor || w.Value != 700 || w.HasLastWhole {
+			t.Errorf("water: %+v; want indoor 700, nothing to compare", w)
+		}
+	})
 }
 
 func TestInSeason(t *testing.T) {

@@ -88,6 +88,7 @@ type WaterView struct {
 	Indoor     string
 	Irrigation string
 	Bars       []BarView // empty when there's nothing to compare with
+	BarsSay    string    // "Indoor water a day" or "Gallons a day"
 	Day        *DayView
 	DayMissing string // yesterday not reported yet
 	LastRead   string // "Last reading 6:00 a.m."
@@ -240,6 +241,10 @@ func (a *App) water(rep usagebus.Report, now time.Time) *WaterView {
 			bars[i].D = roundEnd(0, 0, float64(bars[i].Width), barH)
 		}
 		v.Bars = bars
+		v.BarsSay = "Gallons a day"
+		if wr.HasIrrigation {
+			v.BarsSay = "Indoor water a day"
+		}
 	}
 
 	if !wr.LastReading.IsZero() {

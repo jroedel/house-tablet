@@ -126,6 +126,10 @@ func TestTheMonthAgainstItself(t *testing.T) {
 	for d := 1; d <= 5; d++ {
 		s.set("sensor.example_irrigation", time.Date(2026, 12, d, 5, 0, 0, 0, chicago), 1, func(time.Time) float64 { return 12 })
 	}
+	// November's irrigation: 2 gallons every hour. Last December's: no
+	// record at all.
+	nov := time.Date(2026, 11, 1, 0, 0, 0, 0, chicago)
+	s.set("sensor.example_irrigation", nov, int(nov.AddDate(0, 1, 0).Sub(nov).Hours()), func(time.Time) float64 { return 2 })
 
 	// Two heating systems, 0/1 sensors: one on for a whole hour each day,
 	// the other for half an hour (an hourly mean of 0.5); outdoor 45 °F on
@@ -164,19 +168,20 @@ func TestTheMonthAgainstItself(t *testing.T) {
 		t.Errorf("dollars %v", w.Dollars)
 	}
 
-	// Gallons a day: this month over the time its readings cover, to 8:00
-	// on the 5th, not to 10:30, so the meter being late doesn't read as
-	// using less; last month and last year over the whole month (November
-	// 2026 has 721 hours, its clocks put back on the 1st). Ten gallons an
-	// hour throughout is 240 a day in all three.
-	if !w.HasPerDay || !near(w.PerDay, 240) {
-		t.Errorf("this month %v a day (has %v), want 240", w.PerDay, w.HasPerDay)
+	// Indoor gallons a day, the irrigation being measured: this month over
+	// the time its readings cover, to 8:00 on the 5th, not to 10:30, so the
+	// meter being late doesn't read as using less: 1,040 less 50 of
+	// irrigation over 104 hours. November over the whole month, 8 indoor
+	// an hour. Last December isn't compared: the irrigation has no record
+	// of it, and the meter alone would be irrigation and all.
+	if want := 990.0 / 104 * 24; !w.HasPerDay || !near(w.PerDay, want) {
+		t.Errorf("this month %v a day (has %v), want %v", w.PerDay, w.HasPerDay, want)
 	}
-	if !w.HasLastMonth || !near(w.LastMonth, 240) {
-		t.Errorf("last month %v a day (has %v), want 240", w.LastMonth, w.HasLastMonth)
+	if !w.HasLastMonth || !near(w.LastMonth, 192) {
+		t.Errorf("last month %v a day (has %v), want 192", w.LastMonth, w.HasLastMonth)
 	}
-	if !w.HasLastYear || !near(w.LastYear, 240) {
-		t.Errorf("last year %v a day (has %v), want 240", w.LastYear, w.HasLastYear)
+	if w.HasLastYear {
+		t.Errorf("last year compared, %v a day, with no irrigation record", w.LastYear)
 	}
 
 	if len(w.Yesterday) != 24 {
@@ -329,5 +334,10 @@ func TestAMeterAddedThisMonth(t *testing.T) {
 	}
 	if r.Water.HasLastMonth || r.Water.HasLastYear {
 		t.Errorf("a meter added this month compared with %v and %v", r.Water.LastMonth, r.Water.LastYear)
+	}
+	// No irrigation measured: the whole meter a day, over the 104 hours
+	// from the 1st to its newest reading.
+	if want := 10 * 47.0 / 104 * 24; !r.Water.HasPerDay || !near(r.Water.PerDay, want) {
+		t.Errorf("%v a day (has %v), want %v", r.Water.PerDay, r.Water.HasPerDay, want)
 	}
 }

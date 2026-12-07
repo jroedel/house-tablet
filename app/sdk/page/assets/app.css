@@ -182,6 +182,8 @@ button { font: inherit; cursor: pointer; }
 .wp .hero .u { font: 400 23px/1.2 "Ubuntu", sans-serif; }
 .wp .split { display: flex; gap: 30px; margin-top: 8px; font: 400 19px/1.35 "Inter", sans-serif; color: var(--ink-2); }
 .wp .split b { font: 500 21px/1 "Ubuntu", sans-serif; color: var(--ink); margin-right: 6px; }
+.wp .cmp-h { font: 500 19px/1.2 "Ubuntu", sans-serif; margin-top: 16px; }
+.wp .cmp-h + .cmp { margin-top: 8px; }
 .wp .cmp { margin-top: 16px; display: grid; grid-template-columns: 196px 1fr; row-gap: 8px; align-items: center; }
 .wp .cmp .l { font: 400 18px/1.25 "Inter", sans-serif; color: var(--ink-2); }
 .wp .cmp .l.this { color: var(--ink); font-weight: 600; }

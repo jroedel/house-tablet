@@ -188,7 +188,13 @@ func view(now time.Time, s house.Snapshot, loc *time.Location) View {
 		return v
 	}
 
+	// Indoor water when the irrigation is measured (Jeff, 7 Dec 2026): the
+	// water the house itself is responsible for, with the irrigation on
+	// the water screen.
 	water := Measure{Label: "Water this month", Unit: "gallons"}
+	if s.Water.Indoor {
+		water.Label = "Indoor water this month"
+	}
 	switch {
 	case s.Water.Known:
 		water.Value = page.Thousands(s.Water.Value)

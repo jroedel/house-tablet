@@ -17,6 +17,7 @@
       <p class="hero"><span class="n">{{.Total}}</span><span class="u">{{.Unit}}</span></p>
       {{if .Split}}<p class="split"><span><b>{{.Indoor}}</b>indoor</span><span><b>{{.Irrigation}}</b>irrigation</span></p>{{end}}
       {{with .Bars}}
+      <h3 class="cmp-h">{{$.Data.Water.BarsSay}}</h3>
       <div class="cmp">
         {{range .}}
         <p class="l{{if .This}} this{{end}}">{{.Label}}</p>
