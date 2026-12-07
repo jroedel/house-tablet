@@ -1,7 +1,7 @@
 // Package house is the house as Home Assistant reports it, for the
 // screens: the connection's state, every entity's current state, the
 // weather, and the month so far of the measures doc 10 keeps (water, the
-// heating's run hours).
+// heating's and the cooling's run hours).
 //
 // It stays connected by itself: a dropped connection is redialled with a
 // growing wait, a refused token much more slowly (it won't fix itself), and
@@ -57,6 +57,11 @@ type Config struct {
 	// already had these sensors, with their history, and a counter added
 	// now would start from zero.
 	Heating []string `json:"heating"`
+
+	// Cooling is the same for the cooling: each system's 0/1 sensor, beside
+	// its heating one in the site, whose hourly means add up to the hours
+	// it cooled.
+	Cooling []string `json:"cooling"`
 
 	// Outdoor is the outdoor temperature's statistic id, a measurement
 	// whose hourly means give the month's heating degree-days (docs/10).
@@ -117,6 +122,24 @@ type Month struct {
 	LastMonth    float64
 	HasLastMonth bool
 	AsOf         time.Time
+
+	// LastWhole is the whole of last month, read only for run hours: it
+	// is what tells the season on the 1st, before anything has run.
+	LastWhole float64
+}
+
+// SeasonHours is how many hours a system must run, this month or in the
+// whole of last month, to be in season: half an hour, so a line never
+// reads "0 hours".
+const SeasonHours = 0.5
+
+// InSeason is whether run hours belong on Home (Jeff, 6 Dec 2026, docs/10):
+// heating or cooling is shown in the months it runs and the month after,
+// so Home has three lines most of the year rather than a line of "0 hours"
+// for half of it. The month after, because on the 1st nothing has run yet,
+// and the heating that ran all of last month is still the season.
+func (m Month) InSeason() bool {
+	return m.Known && (m.Value >= SeasonHours || m.LastWhole >= SeasonHours)
 }
 
 // Snapshot is everything the screens read, at one moment.
@@ -126,6 +149,7 @@ type Snapshot struct {
 	Weather Weather
 	Water   Month // gallons, the whole meter
 	Heating Month // hours, every system together
+	Cooling Month // hours, every system together
 }
 
 // Settings is what New needs.
@@ -158,6 +182,7 @@ type House struct {
 	weather   Weather
 	water     Month
 	heating   Month
+	cooling   Month
 	conn      *hass.Conn
 	listeners map[chan struct{}]struct{}
 }
@@ -308,7 +333,7 @@ func (h *House) Snapshot() Snapshot {
 		w.Unit, _ = e.Attributes["temperature_unit"].(string)
 	}
 
-	return Snapshot{Status: h.status, Since: h.since, Weather: w, Water: h.water, Heating: h.heating}
+	return Snapshot{Status: h.status, Since: h.since, Weather: w, Water: h.water, Heating: h.heating, Cooling: h.cooling}
 }
 
 // Entity is one entity's last known state.
@@ -578,8 +603,9 @@ func (h *House) readLabels(ctx context.Context, conn *hass.Conn) {
 	h.changed()
 }
 
-// readStats reads the month so far of water and heating, and last month's
-// to the same point. A failure keeps what was known before.
+// readStats reads the month so far of water, heating and cooling, and last
+// month's to the same point; for run hours, the whole of last month too,
+// for the season (Month.InSeason). A failure keeps what was known before.
 func (h *House) readStats(ctx context.Context, conn *hass.Conn) {
 	now := h.set.Now().In(h.set.Location)
 	thisStart, lastStart, lastEnd := MonthWindows(now)
@@ -599,6 +625,11 @@ func (h *House) readStats(ctx context.Context, conn *hass.Conn) {
 		if last, err := sumStat(ctx, conn, ids, lastStart, lastEnd, kind); err == nil {
 			m.LastMonth, m.HasLastMonth = last, true
 		}
+		if kind == "mean" {
+			if whole, err := sumStat(ctx, conn, ids, lastStart, thisStart, kind); err == nil {
+				m.LastWhole = whole
+			}
+		}
 		return m, nil
 	}
 
@@ -609,6 +640,7 @@ func (h *House) readStats(ctx context.Context, conn *hass.Conn) {
 
 	w, werr := read(water, "change")
 	ht, herr := read(h.set.Config.Heating, "mean")
+	ct, cerr := read(h.set.Config.Cooling, "mean")
 
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -622,6 +654,11 @@ func (h *House) readStats(ctx context.Context, conn *hass.Conn) {
 		h.set.Log.Warn("home assistant: heating statistics", "err", herr)
 	} else if ht.Known {
 		h.heating = ht
+	}
+	if cerr != nil {
+		h.set.Log.Warn("home assistant: cooling statistics", "err", cerr)
+	} else if ct.Known {
+		h.cooling = ct
 	}
 	h.changed()
 }

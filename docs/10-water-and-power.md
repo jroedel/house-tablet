@@ -118,11 +118,22 @@ it read for ten minutes:
 | `water.meter` | the city meter, gallons, rising | built (5 Dec 2026) |
 | `water.irrigation` | the controller's flow, gallons, rising | **asked of the site**, if not already a statistic |
 | `heating` | each system's 0/1 sensor, a measurement: the hourly means add up to the hours it ran | **in the site** (`sensor.heating_<system>_system`); read as means rather than asking for counters, which would start from zero (Jeff, 6 Dec 2026) |
+| `cooling` | the same for the cooling, each system's 0/1 sensor beside its heating one | **in the site**, since 30 Nov 2026; built (6 Dec 2026), **asked of the site** to name them in the house setting |
 | `outdoor` | the outdoor temperature, a measurement | **asked of the site**: the forecast's temperature as a sensor with statistics, until the outdoor thermometer speaks again |
 
 Indoor is the meter less irrigation in the same hour, never below zero.
 Degree-days are counted on the month's whole days, from the mean of each
-day's hours, against 65 °F. A month the meter has no record of shows no
+day's hours, against 65 °F: below it for the heating, above it for the
+cooling.
+
+**Heating and cooling on Home are seasonal** (Jeff, 6 Dec 2026). Each
+shows in the months it runs and the month after: at least half an hour
+this month, or in the whole of last month, which is what keeps the heating
+on Home on 1 December before it has run. In spring and autumn, when both
+run, both show; when neither is in season, the heating's line, so Home
+keeps its middle line. Home is three lines most of the year rather than
+one of them "0 hours" for half of it. Water and power shows both all year:
+it is where the year is looked at. A month the meter has no record of shows no
 comparison rather than a comparison with zero. A meter whose statistics
 an integration imports starts its sum at the register, and Home Assistant
 answers the first hour it ever has with the whole register as its change:

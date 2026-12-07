@@ -3,8 +3,9 @@
 // design/mockups/screens-calm.html).
 //
 // Calm by design: from across the kitchen it should look fine nearly all the
-// time. The time and the date, the weather under them, water and heating
-// this month down the side, and in the corner the one thing it can vouch
+// time. The time and the date, the weather under them, water and the
+// heating or cooling in season this month down the side, and in the corner
+// the one thing it can vouch
 // for. Never a green it can't vouch for (docs/05): "All well" only when
 // Home Assistant answers and every alert has been read and is off; a count
 // of what to see to when something is Attention; out of reach, it says so,
@@ -19,6 +20,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -200,22 +202,48 @@ func view(now time.Time, s house.Snapshot, loc *time.Location) View {
 		water.Value, water.Unit, water.Muted = "Not read yet", "", true
 	}
 
-	heating := Measure{Label: "Heating this month", Unit: "hours"}
-	switch {
-	case s.Heating.Known:
-		heating.Value = page.Thousands(s.Heating.Value)
-		if v.Stale {
-			heating.AsOf = asOf(s.Heating.AsOf.In(loc), now)
-		}
-	default:
-		heating.Value, heating.Unit, heating.Muted = "Not read yet", "", true
-	}
-
 	// The electric utility's data isn't in Home Assistant yet (docs/10).
 	power := Measure{Label: "Power this month", Value: "Not connected yet", Muted: true}
 
-	v.Side = []Measure{water, heating, power}
+	v.Side = slices.Concat([]Measure{water}, runHours(s, v.Stale, loc, now), []Measure{power})
 	return v
+}
+
+// runHours is the heating's and the cooling's lines, each in season
+// (house.Month.InSeason; Jeff, 6 Dec 2026): in the months it runs and the
+// month after, so both in spring and autumn, when both do. When neither
+// is in season, or before the first read, the heating's line as before
+// (the cooling's, where only the cooling is named), so the side doesn't
+// lose its middle line to a mild month or a slow start.
+func runHours(s house.Snapshot, stale bool, loc *time.Location, now time.Time) []Measure {
+	line := func(label string, m house.Month) Measure {
+		h := Measure{Label: label, Unit: "hours"}
+		if !m.Known {
+			h.Value, h.Unit, h.Muted = "Not read yet", "", true
+			return h
+		}
+		h.Value = page.Thousands(m.Value)
+		if stale {
+			h.AsOf = asOf(m.AsOf.In(loc), now)
+		}
+		return h
+	}
+
+	var out []Measure
+	if s.Heating.InSeason() {
+		out = append(out, line("Heating this month", s.Heating))
+	}
+	if s.Cooling.InSeason() {
+		out = append(out, line("Cooling this month", s.Cooling))
+	}
+	if len(out) > 0 {
+		return out
+	}
+
+	if s.Cooling.Known && !s.Heating.Known {
+		return []Measure{line("Cooling this month", s.Cooling)}
+	}
+	return []Measure{line("Heating this month", s.Heating)}
 }
 
 func corner(s house.Status) Corner {

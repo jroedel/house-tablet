@@ -102,6 +102,7 @@ func cfg() house.Config {
 	c.Water.Irrigation = "sensor.example_irrigation"
 	c.Water.DollarsPerGallon = 0.01
 	c.Heating = []string{"sensor.example_heating_a", "sensor.example_heating_b"}
+	c.Cooling = []string{"sensor.example_cooling"}
 	c.Outdoor = "sensor.example_outdoor_temperature"
 	return c
 }
@@ -129,7 +130,11 @@ func TestTheMonthAgainstItself(t *testing.T) {
 	// Two heating systems, 0/1 sensors: one on for a whole hour each day,
 	// the other for half an hour (an hourly mean of 0.5); outdoor 45 °F on
 	// the 1st and 2nd, 70 °F on the 3rd and 4th.
-	s.means = map[string]bool{"sensor.example_heating_a": true, "sensor.example_heating_b": true, "sensor.example_outdoor_temperature": true}
+	s.means = map[string]bool{"sensor.example_heating_a": true, "sensor.example_heating_b": true, "sensor.example_cooling": true, "sensor.example_outdoor_temperature": true}
+	// The cooling: two whole hours on each of the warm days.
+	for d := 3; d <= 4; d++ {
+		s.set("sensor.example_cooling", time.Date(2026, 12, d, 15, 0, 0, 0, chicago), 2, func(time.Time) float64 { return 1 })
+	}
 	for d := 1; d <= 5; d++ {
 		s.set("sensor.example_heating_a", time.Date(2026, 12, d, 6, 0, 0, 0, chicago), 1, func(time.Time) float64 { return 1 })
 		s.set("sensor.example_heating_b", time.Date(2026, 12, d, 7, 0, 0, 0, chicago), 1, func(time.Time) float64 { return 0.5 })
@@ -190,6 +195,11 @@ func TestTheMonthAgainstItself(t *testing.T) {
 	if !near(h.Hours, 7.5) || !h.HasDegreeDays || !near(h.DegreeDays, 40) {
 		t.Errorf("heating %+v", h)
 	}
+	// And above 65 °F: 0 + 0 + 5 + 5.
+	c := r.Cooling
+	if !c.Configured || !near(c.Hours, 4) || !c.HasDegreeDays || !near(c.DegreeDays, 10) {
+		t.Errorf("cooling %+v", c)
+	}
 }
 
 func TestNoRecordIsNotZero(t *testing.T) {
@@ -213,8 +223,8 @@ func TestNoRecordIsNotZero(t *testing.T) {
 	if r.Water.Yesterday != nil {
 		t.Errorf("yesterday was never reported, but has %d hours", len(r.Water.Yesterday))
 	}
-	if r.Heating.Configured {
-		t.Error("heating not named, but configured")
+	if r.Heating.Configured || r.Cooling.Configured {
+		t.Error("heating or cooling not named, but configured")
 	}
 }
 

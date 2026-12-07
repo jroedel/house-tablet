@@ -34,7 +34,8 @@ Identity Manual's own device (its cover and "Applications" page), the
 isotype far larger than the logo, in one tint, cut by the edge. Drawn from
 the kit's artwork with its proportions kept, as a **filled tint** (Jeff,
 5 Dec 2026; the line drawing was mocked too, and set aside). On it: the time, large, and the
-date; water, heating and power down the right-hand side; in the top corner
+date; water, the heating or cooling in season, and power down the
+right-hand side; in the top corner
 a quiet "all well", or a small amber triangle and a count for Attention;
 quiet outlined ways into Maintenance and Alerts. **Only Urgent shouts**: the
 whole screen turns red, the sign beats slowly (not a flash; off for anyone

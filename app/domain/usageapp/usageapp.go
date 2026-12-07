@@ -71,12 +71,12 @@ func New(cfg Config) (*App, error) {
 
 // View is the screen.
 type View struct {
-	Bar     page.Bar
-	Warning string // Home Assistant out of reach, or never reached
-	Stale   bool   // what is shown is from before the warning
-	Empty   string // nothing configured to show
-	Water   *WaterView
-	Heating HeatingView
+	Bar              page.Bar
+	Warning          string // Home Assistant out of reach, or never reached
+	Stale            bool   // what is shown is from before the warning
+	Empty            string // nothing configured to show
+	Water            *WaterView
+	Heating, Cooling RunView
 }
 
 // WaterView is the left column.
@@ -123,8 +123,12 @@ type TickView struct {
 	Text string
 }
 
-// HeatingView is the right column's heating.
-type HeatingView struct {
+// RunView is the right column's heating, or its cooling. Both are always
+// there, unlike Home, which shows them in season: this screen is where the
+// whole year is looked at. The rating that is to come is said once, under
+// both (the template), not in each: twice, the column no longer fit the
+// screen.
+type RunView struct {
 	Configured bool
 	Hours      string
 	Say        string
@@ -156,7 +160,8 @@ func (a *App) Water(w http.ResponseWriter, r *http.Request) {
 	if rep.Water.Configured {
 		v.Water = a.water(rep, now)
 	}
-	v.Heating = heating(rep.Heating)
+	v.Heating = runView(rep.Heating, "cold", "cold")
+	v.Cooling = runView(rep.Cooling, "hot", "heat")
 
 	a.cfg.Render.Render(w, r, http.StatusOK, "water", v)
 }
@@ -300,20 +305,21 @@ func hourWords(h usagebus.Hour) string {
 	return s
 }
 
-func heating(h usagebus.Heating) HeatingView {
+// runView is the heating's or the cooling's hours, and the degree-days
+// they ran on: "cold" days and degree-days of "cold" for the heating, "hot"
+// days and degree-days of "heat" for the cooling.
+func runView(h usagebus.RunHours, days, of string) RunView {
 	if !h.Configured {
-		return HeatingView{}
+		return RunView{}
 	}
 
-	v := HeatingView{Configured: true, Hours: page.Thousands(h.Hours)}
-	const rating = "A rating against the house's usual comes once there's a year to compare with."
+	v := RunView{Configured: true, Hours: page.Thousands(h.Hours)}
 	switch {
 	case !h.HasDegreeDays:
-		v.Say = rating
 	case h.DegreeDays < 0.5:
-		v.Say = "No cold days yet this month. " + rating
+		v.Say = "No " + days + " days yet this month."
 	default:
-		v.Say = fmt.Sprintf("On %s degree-days of cold. %s", page.Thousands(h.DegreeDays), rating)
+		v.Say = fmt.Sprintf("On %s degree-days of %s.", page.Thousands(h.DegreeDays), of)
 	}
 	return v
 }

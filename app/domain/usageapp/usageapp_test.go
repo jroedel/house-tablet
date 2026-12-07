@@ -46,7 +46,8 @@ func report() usagebus.Report {
 		}
 		r.Water.Yesterday = append(r.Water.Yesterday, hr)
 	}
-	r.Heating = usagebus.Heating{Configured: true, Hours: 14, DegreeDays: 68, HasDegreeDays: true}
+	r.Heating = usagebus.RunHours{Configured: true, Hours: 14, DegreeDays: 68, HasDegreeDays: true}
+	r.Cooling = usagebus.RunHours{Configured: true, Hours: 0, DegreeDays: 0, HasDegreeDays: true}
 	return r
 }
 
@@ -79,11 +80,14 @@ func TestTheScreen(t *testing.T) {
 		"Water, 1 to 5 December", "2,870", "gallons, about $31", "2,310", "560",
 		"Last month, by the 5th", "3,050", "Last year, by the 5th", "2,940",
 		"Last reading 6:00 a.m.", "5 a.m.: 5 gallons indoor, 48 irrigation", "midnight", "noon", "6 p.m.",
-		"On 68 degree-days of cold.", "Not connected yet. Daily use and cost",
+		"On 68 degree-days of cold.", "Cooling this month", "No hot days yet this month.", "Not connected yet. Daily use and cost",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q", want)
 		}
+	}
+	if n := strings.Count(body, "A rating against the house"); n != 1 {
+		t.Errorf("the rating to come is said %d times; want once", n)
 	}
 	if strings.Contains(body, "style=") {
 		t.Error("an inline style: the page's policy refuses it")
@@ -179,7 +183,10 @@ func TestWords(t *testing.T) {
 		}
 	}
 
-	if h := heating(usagebus.Heating{Configured: true, Hours: 3, HasDegreeDays: true}); !strings.HasPrefix(h.Say, "No cold days yet") {
+	if c := runView(usagebus.RunHours{Configured: true, Hours: 3, DegreeDays: 12.4, HasDegreeDays: true}, "hot", "heat"); c.Hours != "3" || !strings.HasPrefix(c.Say, "On 12 degree-days of heat.") {
+		t.Errorf("cooling: %+v", c)
+	}
+	if h := runView(usagebus.RunHours{Configured: true, Hours: 3, HasDegreeDays: true}, "cold", "cold"); !strings.HasPrefix(h.Say, "No cold days yet") {
 		t.Errorf("%q", h.Say)
 	}
 }
