@@ -212,9 +212,12 @@ Each step is recorded here, as "Provisioned" was, with the date.
 ## Getting back in
 
 - **The way out of the kiosk**: a long press on a hidden spot (the
-  screen's **top-right corner**, where the clock is on every screen behind
-  Home, five seconds; built in MVP PR 6, `WayOut.kt`) asks for a PIN; five
-  wrong in a row wait five minutes; the right PIN ends lock task and
+  screen's **bottom-right corner**, five seconds; built in MVP PR 6,
+  `WayOut.kt`) asks for a PIN. It was the top-right corner until Jeff
+  moved it (6 Dec 2026): there it lay over the right end of Home's "to
+  see to" button, so a press a little off, or let go early, opened Alerts
+  instead. Five wrong in a row wait five minutes; the right PIN ends lock
+  task and
   opens Android's Settings, for 15 minutes, then the kiosk comes back by
   itself. The PIN is configuration (doc 11), never in the code. **Known to
   Jeff and the maintainers** (Jeff, 6 Dec 2026; the maintainers are doc

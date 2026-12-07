@@ -270,7 +270,8 @@ class MainActivity : Activity() {
 
     private fun inCorner(ev: MotionEvent): Boolean {
         val size = WayOut.CORNER_DP * resources.displayMetrics.density
-        return ev.x >= window.decorView.width - size && ev.y <= size
+        val view = window.decorView
+        return ev.x >= view.width - size && ev.y >= view.height - size
     }
 
     private fun stopHolding() {

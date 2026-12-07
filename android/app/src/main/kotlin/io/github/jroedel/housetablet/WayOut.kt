@@ -19,15 +19,26 @@ import java.security.MessageDigest
 
 /**
  * The way out of the kiosk (docs/04, "Getting back in"): five seconds'
- * press on the screen's top-right corner asks for the PIN (`kiosk_pin`,
+ * press on the screen's bottom-right corner asks for the PIN (`kiosk_pin`,
  * known to Jeff and the maintainers); the right one ends lock task and
  * opens Android's Settings for fifteen minutes, so the Wi-Fi can be fixed
  * without a cable, and then the kiosk comes back by itself.
  *
- * The top-right corner, because it is where the clock is on every screen
- * behind Home, and the corner is the same spot on Home and on the fallback
- * screen, which has no clock: one place to remember. In the shell, not the
- * core, so a core that won't start doesn't lock anyone out.
+ * The bottom-right corner, because nothing there is a thing to press on
+ * Home or Alerts, and the corner is the same spot on every screen and on
+ * the fallback screen: one place to remember. On Maintenance a Done button
+ * can scroll under it; a press there shorter than five seconds opens that
+ * job's "Done when?" sheet, which still asks before recording anything,
+ * and a full hold cancels the press, so nothing is tapped.
+ *
+ * It was the top-right corner first, chosen because the clock is there on
+ * every screen behind Home. On the wall (6 Dec 2026) that put it over the
+ * right end of Home's "to see to" button, which opens Alerts: a press a
+ * little to the left, or let go too soon, opened Alerts instead, and the
+ * way out couldn't be found. Jeff moved it.
+ *
+ * In the shell, not the core, so a core that won't start doesn't lock
+ * anyone out.
  *
  * No PIN set: no way out, said in the log. Five wrong in a row: five
  * minutes before the next try, so a curious finger can't walk through the
