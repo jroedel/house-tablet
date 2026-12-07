@@ -45,7 +45,8 @@ type Report struct {
 	AsOf  time.Time // when it was read
 
 	Water   Water
-	Heating Heating
+	Heating RunHours
+	Cooling RunHours
 }
 
 // Water is the month's water. Gallons throughout.
@@ -75,13 +76,14 @@ type Hour struct {
 	Indoor, Irrigation float64
 }
 
-// Heating is the month's heating.
-type Heating struct {
+// RunHours is the month's heating, or its cooling.
+type RunHours struct {
 	Configured bool
 	Hours      float64 // run hours, all systems together
 
-	// DegreeDays is the heating degree-days of the month's whole days so
-	// far, from the outdoor temperature's hourly means.
+	// DegreeDays is the month's whole days so far, from the outdoor
+	// temperature's hourly means: heating degree-days for the heating,
+	// cooling degree-days for the cooling.
 	DegreeDays    float64
 	HasDegreeDays bool
 }
@@ -111,7 +113,7 @@ func New(h House, cfg house.Config, now func() time.Time, loc *time.Location) *B
 
 // Configured is whether there is anything to read at all.
 func (b *Bus) Configured() bool {
-	return b.cfg.Water.Meter != "" || len(b.cfg.Heating) > 0
+	return b.cfg.Water.Meter != "" || len(b.cfg.Heating) > 0 || len(b.cfg.Cooling) > 0
 }
 
 // Report is the month so far, read again when the last read is older than
@@ -183,32 +185,56 @@ func (b *Bus) read(ctx context.Context, now time.Time) (Report, error) {
 		r.Water.LastReading = newest(slices.Concat(cur[w.Meter], yest[w.Meter]))
 	}
 
-	if len(b.cfg.Heating) > 0 {
-		// Each system is a 0/1 sensor: its hourly means add up to the
-		// hours it ran (house.Config.Heating).
-		cur, err := b.hours(ctx, b.cfg.Heating, thisStart, now, "mean")
-		if err != nil {
-			return r, fmt.Errorf("heating this month: %w", err)
-		}
-
-		r.Heating.Configured = true
-		for _, id := range b.cfg.Heating {
-			for _, h := range cur[id] {
-				if h.Mean != nil {
-					r.Heating.Hours += *h.Mean
-				}
+	if len(b.cfg.Heating) > 0 || len(b.cfg.Cooling) > 0 {
+		// The outdoor temperature's whole days, read once for both kinds
+		// of degree-day.
+		var temps []row
+		if id := b.cfg.Outdoor; id != "" && today.After(thisStart) {
+			if rows, err := b.hours(ctx, []string{id}, thisStart, today, "mean"); err == nil {
+				temps = rows[id]
 			}
 		}
 
-		if id := b.cfg.Outdoor; id != "" && today.After(thisStart) {
-			temps, err := b.hours(ctx, []string{id}, thisStart, today, "mean")
-			if err == nil && len(temps[id]) > 0 {
-				r.Heating.DegreeDays, r.Heating.HasDegreeDays = DegreeDays(temps[id], b.loc), true
+		var err error
+		if len(b.cfg.Heating) > 0 {
+			if r.Heating, err = b.runHours(ctx, b.cfg.Heating, thisStart, now); err != nil {
+				return r, fmt.Errorf("heating this month: %w", err)
+			}
+			if len(temps) > 0 {
+				r.Heating.DegreeDays, r.Heating.HasDegreeDays = DegreeDays(temps, b.loc), true
+			}
+		}
+		if len(b.cfg.Cooling) > 0 {
+			if r.Cooling, err = b.runHours(ctx, b.cfg.Cooling, thisStart, now); err != nil {
+				return r, fmt.Errorf("cooling this month: %w", err)
+			}
+			if len(temps) > 0 {
+				r.Cooling.DegreeDays, r.Cooling.HasDegreeDays = CoolingDegreeDays(temps, b.loc), true
 			}
 		}
 	}
 
 	return r, nil
+}
+
+// runHours adds up the hourly means of 0/1 sensors, one per system, from
+// start to end: an hour's mean is the share of it the system ran, so the
+// means add up to its run hours (house.Config.Heating).
+func (b *Bus) runHours(ctx context.Context, ids []string, start, end time.Time) (RunHours, error) {
+	cur, err := b.hours(ctx, ids, start, end, "mean")
+	if err != nil {
+		return RunHours{}, err
+	}
+
+	h := RunHours{Configured: true}
+	for _, id := range ids {
+		for _, r := range cur[id] {
+			if r.Mean != nil {
+				h.Hours += *r.Mean
+			}
+		}
+	}
+	return h, nil
 }
 
 // row is one hour of a statistic, as Home Assistant answers it.
@@ -354,6 +380,18 @@ func newest(rows []row) time.Time {
 // midpoint; with hourly data the mean of the hours is the better measure of
 // the same thing, and the two differ by a degree or so.
 func DegreeDays(hours []row, loc *time.Location) float64 {
+	return degreeDays(hours, loc, func(mean float64) float64 { return Base - mean })
+}
+
+// CoolingDegreeDays is the same above Base: how far each day's mean is
+// over 65 °F.
+func CoolingDegreeDays(hours []row, loc *time.Location) float64 {
+	return degreeDays(hours, loc, func(mean float64) float64 { return mean - Base })
+}
+
+// degreeDays adds up, for each day, how far its mean is from Base the way
+// by measures, and nothing for a day on the other side of it.
+func degreeDays(hours []row, loc *time.Location, by func(mean float64) float64) float64 {
 	type acc struct{ sum, n float64 }
 	days := map[time.Time]*acc{}
 	for _, r := range hours {
@@ -370,7 +408,7 @@ func DegreeDays(hours []row, loc *time.Location) float64 {
 
 	var total float64
 	for _, d := range days {
-		total += max(0, Base-d.sum/d.n)
+		total += max(0, by(d.sum/d.n))
 	}
 	return total
 }

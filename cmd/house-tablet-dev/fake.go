@@ -17,6 +17,7 @@ const fakeHouse = `{
   "weather": "weather.example_home",
   "water": {"meter": "sensor.example_water_meter", "irrigation": "sensor.example_irrigation", "dollars_per_gallon": 0.0108},
   "heating": ["sensor.example_heating"],
+  "cooling": ["sensor.example_cooling"],
   "outdoor": "sensor.example_outdoor_temperature"
 }`
 
@@ -35,10 +36,11 @@ func exampleHouse(fake *hasstest.Server, loc *time.Location) {
 
 	// Water, a year and a month of it, hour by hour: a quiet night, a
 	// morning, an evening, a little less in winter; the irrigation at dawn
-	// three days a week, more in summer. Heating at dawn on cold days.
+	// three days a week, more in summer. Heating at dawn on cold days,
+	// cooling in the afternoon on hot ones.
 	// Outdoor temperature with the seasons and the day.
 	indoor := []float64{1, 0, 0, 0, 0, 2, 14, 22, 16, 9, 6, 8, 11, 7, 5, 6, 9, 14, 19, 15, 10, 7, 4, 2}
-	var water, irrigation, heat, outdoor []map[string]any
+	var water, irrigation, heat, cool, outdoor []map[string]any
 	upTo := now.Add(-2 * time.Hour).Truncate(time.Hour) // the meter is late
 	for t := time.Date(now.Year()-1, now.Month()-1, 1, 0, 0, 0, 0, loc); t.Before(now); t = t.Add(time.Hour) {
 		season := math.Cos(float64(t.YearDay()-200) / 365 * 2 * math.Pi) // 1 in July, -1 in January
@@ -59,10 +61,14 @@ func exampleHouse(fake *hasstest.Server, loc *time.Location) {
 		if temp < 50 && t.Hour() >= 5 && t.Hour() < 8 {
 			heat = append(heat, map[string]any{"start": float64(t.UnixMilli()), "end": float64(t.Add(time.Hour).UnixMilli()), "mean": 0.6})
 		}
+		if temp > 80 && t.Hour() >= 13 && t.Hour() < 19 {
+			cool = append(cool, map[string]any{"start": float64(t.UnixMilli()), "end": float64(t.Add(time.Hour).UnixMilli()), "mean": 0.7})
+		}
 	}
 	fake.SetStatistics("sensor.example_water_meter", water)
 	fake.SetStatistics("sensor.example_irrigation", irrigation)
 	fake.SetStatistics("sensor.example_heating", heat)
+	fake.SetStatistics("sensor.example_cooling", cool)
 	fake.SetStatistics("sensor.example_outdoor_temperature", outdoor)
 
 	exampleTasks(fake, today)

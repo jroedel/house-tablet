@@ -18,7 +18,8 @@ list. Three parts (doc 01), and a Home that sums them up.
   time (Jeff, 5 Dec 2026): the time and date; today's weather, the
   forecast's high and low and its sky in a word or an icon, brought into
   the first version from doc 15 (Jeff, 6 Dec 2026); this month's water,
-  heating and power to one side; in a corner, a quiet "all well", or a
+  heating or cooling in season (both in spring and autumn; doc 10), and
+  power to one side; in a corner, a quiet "all well", or a
   small amber triangle and a count when something needs seeing to this
   week; quiet ways into Maintenance and Alerts. Only an Urgent alert changes the whole
   screen (doc 09).

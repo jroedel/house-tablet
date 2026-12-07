@@ -14,6 +14,7 @@ const (
 	weather = "weather.example_home"
 	meter   = "sensor.example_water_meter"
 	heat    = "sensor.example_heating"
+	cool    = "sensor.example_cooling"
 )
 
 var chicago, _ = time.LoadLocation("America/Chicago")
@@ -23,6 +24,7 @@ func config() house.Config {
 	c.Weather = weather
 	c.Water.Meter = meter
 	c.Heating = []string{heat}
+	c.Cooling = []string{cool}
 	return c
 }
 
@@ -200,15 +202,48 @@ func TestMonthSoFar(t *testing.T) {
 	}
 	fake.SetStatistics(heat, heating)
 
+	// The cooling ran three whole hours on 20 November, after last month's
+	// same point: none this month, none to compare with, but in season.
+	var cooling []map[string]any
+	for i := range 3 {
+		r := hour(time.Date(2026, 11, 20, 14+i, 0, 0, 0, chicago), 0)
+		r["mean"] = 1.0
+		cooling = append(cooling, r)
+	}
+	fake.SetStatistics(cool, cooling)
+
 	h := start(t, fake, "t", now)
-	eventually(t, h, "the month's water", func(s house.Snapshot) bool { return s.Water.Known && s.Heating.Known })
+	eventually(t, h, "the month's water", func(s house.Snapshot) bool { return s.Water.Known && s.Heating.Known && s.Cooling.Known })
 
 	s := h.Snapshot()
 	if s.Water.Value != 2870 || !s.Water.HasLastMonth || s.Water.LastMonth != 2000 {
 		t.Errorf("water: %+v; want 2870 against 2000", s.Water)
 	}
-	if s.Heating.Value != 14 {
-		t.Errorf("heating: %+v; want 14 hours", s.Heating)
+	if s.Heating.Value != 14 || s.Heating.LastWhole != 0 || !s.Heating.InSeason() {
+		t.Errorf("heating: %+v; want 14 hours, in season", s.Heating)
+	}
+	if s.Cooling.Value != 0 || s.Cooling.LastMonth != 0 || s.Cooling.LastWhole != 3 || !s.Cooling.InSeason() {
+		t.Errorf("cooling: %+v; want 0 hours, 3 last month, in season", s.Cooling)
+	}
+}
+
+func TestInSeason(t *testing.T) {
+	tests := []struct {
+		name string
+		m    house.Month
+		want bool
+	}{
+		{"not read", house.Month{Value: 40}, false},
+		{"ran this month", house.Month{Known: true, Value: 12}, true},
+		{"ran last month, not yet this", house.Month{Known: true, LastWhole: 200}, true},
+		{"a few minutes, either month", house.Month{Known: true, Value: 0.2, LastWhole: 0.4}, false},
+		{"half an hour", house.Month{Known: true, Value: 0.5}, true},
+		{"never", house.Month{Known: true}, false},
+	}
+	for _, tt := range tests {
+		if got := tt.m.InSeason(); got != tt.want {
+			t.Errorf("%s: InSeason() = %v, want %v", tt.name, got, tt.want)
+		}
 	}
 }
 

@@ -1,6 +1,7 @@
 package homeapp
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -83,6 +84,74 @@ func TestTheSide(t *testing.T) {
 	v = view(now, s, chicago)
 	if !v.Stale || v.Side[0].AsOf != "As of 9:15 this morning" || v.Side[0].Value != "2,870" {
 		t.Errorf("out of reach: stale %v, water %+v", v.Stale, v.Side[0])
+	}
+}
+
+// Heating and cooling in season (Jeff, 6 Dec 2026): each in the months it
+// runs and the month after; the heating's line when neither is.
+func TestTheSeason(t *testing.T) {
+	now := time.Date(2026, 12, 5, 10, 42, 0, 0, chicago)
+	water := house.Month{Known: true, Value: 2870}
+
+	labels := func(v View) []string {
+		var out []string
+		for _, m := range v.Side {
+			out = append(out, m.Label+" "+m.Value)
+		}
+		return out
+	}
+
+	tests := []struct {
+		name             string
+		heating, cooling house.Month
+		want             []string
+	}{
+		{
+			"winter: the heating alone",
+			house.Month{Known: true, Value: 14, LastWhole: 220}, house.Month{Known: true},
+			[]string{"Heating this month 14"},
+		},
+		{
+			"summer: the cooling alone",
+			house.Month{Known: true}, house.Month{Known: true, Value: 90, LastWhole: 160},
+			[]string{"Cooling this month 90"},
+		},
+		{
+			"spring: both",
+			house.Month{Known: true, Value: 3, LastWhole: 40}, house.Month{Known: true, Value: 6},
+			[]string{"Heating this month 3", "Cooling this month 6"},
+		},
+		{
+			"the 1st of June: the cooling, from May, before it has run",
+			house.Month{Known: true}, house.Month{Known: true, LastWhole: 30},
+			[]string{"Cooling this month 0"},
+		},
+		{
+			"a mild month after another: the heating's line",
+			house.Month{Known: true, Value: 0.2}, house.Month{Known: true},
+			[]string{"Heating this month 0"},
+		},
+		{
+			"only the cooling named",
+			house.Month{}, house.Month{Known: true},
+			[]string{"Cooling this month 0"},
+		},
+		{
+			"not read yet",
+			house.Month{}, house.Month{},
+			[]string{"Heating this month Not read yet"},
+		},
+	}
+	for _, tt := range tests {
+		v := view(now, house.Snapshot{Status: house.Connected, Water: water, Heating: tt.heating, Cooling: tt.cooling}, chicago)
+		got := labels(v)
+		if len(got) < 2 || got[0] != "Water this month 2,870" || got[len(got)-1] != "Power this month Not connected yet" {
+			t.Errorf("%s: side %q; want water first and power last", tt.name, got)
+			continue
+		}
+		if mid := got[1 : len(got)-1]; !slices.Equal(mid, tt.want) {
+			t.Errorf("%s: %q; want %q", tt.name, mid, tt.want)
+		}
 	}
 }
 

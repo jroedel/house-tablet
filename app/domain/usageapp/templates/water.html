@@ -1,5 +1,5 @@
 {{/* Water and power, as design/mockups/screens-calm.html ("water"): on
-   the brand's neutral (docs/06). Water down the left, the heating and power
+   the brand's neutral (docs/06). Water down the left, the heating, cooling and power
    down the right. The bars and the plot are SVG sized by attributes, since
    the page's policy refuses inline styles. */}}
 {{define "body-class"}}paper{{end}}
@@ -46,9 +46,20 @@
       <h2>Heating this month</h2>
       {{if .Data.Heating.Configured}}
       <p class="stat"><span class="n">{{.Data.Heating.Hours}}</span><span class="u">hours</span></p>
-      <p class="say">{{.Data.Heating.Say}}</p>
+      {{with .Data.Heating.Say}}<p class="say">{{.}}</p>{{end}}
       {{else}}
       <p class="say">Not connected yet.</p>
+      {{end}}
+      <hr>
+      <h2>Cooling this month</h2>
+      {{if .Data.Cooling.Configured}}
+      <p class="stat"><span class="n">{{.Data.Cooling.Hours}}</span><span class="u">hours</span></p>
+      {{with .Data.Cooling.Say}}<p class="say">{{.}}</p>{{end}}
+      {{else}}
+      <p class="say">Not connected yet.</p>
+      {{end}}
+      {{if or .Data.Heating.Configured .Data.Cooling.Configured}}
+      <p class="say">A rating against the house's usual comes once there's a year to compare with.</p>
       {{end}}
       <hr>
       <h2>Power</h2>
