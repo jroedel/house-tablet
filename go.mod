@@ -6,7 +6,7 @@ module github.com/jroedel/house-tablet
 // every standard library advisory fixed since. go-version.yml raises it when
 // a 1.26 patch release ships. One directive and no toolchain line:
 // .claude/skills/writing-go.
-go 1.26.11
+go 1.26.12
 
 tool (
 	golang.org/x/mobile/cmd/gobind
