@@ -182,9 +182,10 @@ What it taught:
   that. On the wall it is always on power, so this matters for the hours
   the screen is off (doc 05, 8 p.m.; doc 12, open question 5).
 
-## Going live (MVP PR 7; to do, with Jeff's yes)
+## Going live (MVP PR 7; done 6 Dec 2026)
 
-In order, each read back before the next:
+The plan, in order, each read back before the next (what happened is
+"Went live", below):
 
 1. **The site's part** (`../shrine-network`, its loop): the tablet on the
    Fathers' network (`make tablet-wifi`, the password from sexton; doc 03)
@@ -205,9 +206,47 @@ In order, each read back before the next:
    anything else, so the way out is tried first; doc 11).
 5. **Merge to wall, timed**: the next merge after go-live, from the merge
    to the new version on Home's screen, with the tablet awake (doc 13,
-   open question 2).
+   open question 2). A docs-only merge makes no release, so the timing is
+   of the app's merges after it.
 
-Each step is recorded here, as "Provisioned" was, with the date.
+### Went live (6 Dec 2026)
+
+Times are Central. The site's steps are in its own change log.
+
+| Step | What happened |
+|---|---|
+| 1. The site's part | 14:26–14:28: the maintenance attributes and a test task; the alert label and the first alert sensors; the tablet onto the Fathers' Wi-Fi with `make tablet-wifi` (the site's loop, Jeff's yes). The address reserved at 18:47 |
+| 2. The house setting | written in the site from its inventory: the weather, the water meter, the heating's 0/1 sensors, the outdoor temperature. The cooling added on 7 Dec (#53), the irrigation the same day (#56) |
+| 3. `tablet-config` | at 16:44, the address, token, house and PIN in one run, after the visitors' Wi-Fi was forgotten (Jeff's yes), so the tablet can't fall back onto it with the token. Read back "connected" |
+| 4. On the wall | Home connected, with the weather and the heating. **The water was wrong**: the meter's whole register as one month's use, over a million gallons, fixed by #49 and #51 and right on the wall from 19:28 (v0.1.15). Maintenance with the real tasks; Done on the test task at 20:20, and the count to see to went down by one; the site removed the test task at 20:23. Alerts with the overdue jobs and none of the labelled sensors on, as they weren't. The screen off at 20:00:04; a touch at night lit it for 15 seconds. The way out's PIN box opened over adb (Jeff's hand test still to do) |
+| 5. Merge to wall | measured on #52–#56: doc 13, open question 2 |
+
+What it taught:
+
+- **A statistic's first row can be its register.** The meter's statistic
+  began on 3 Dec, and Home Assistant answers the first row a statistic
+  ever has as its whole sum, so the month read the meter's lifetime. #49
+  left that row out, but its check didn't work against the real Home
+  Assistant, which answers a month whole when asked for part of it; the
+  test fake didn't, so #49's tests passed. #51 fixed the check and the
+  fake. The site's import of the meter's history since 2020 (19:00) gave
+  December real history in any case.
+- **The meter is late**, a few hours on a weekday and most of a day at a
+  weekend (Jeff, 6 Dec). Home said "more than last month so far" against a
+  total that hadn't caught up, and nothing said how old it was: #55 made
+  the comparison gallons a day over the hours the readings cover, and Home
+  says "Last reading …" (doc 10).
+- **The way out was hard to find** in the top-right corner, where it lay
+  over Home's "to see to" button: Jeff tried every corner without it
+  opening. #52 moved it to the bottom right (below).
+- **Irrigation is much of the water even in winter**, so a total the
+  Fathers don't control says little to them: #56 shows indoor water on
+  Home, once the site had the irrigation's own statistic (doc 10).
+- **At night the update waited.** #52, merged at 22:16 with the screen off
+  for the night, reached the tablet fifteen minutes after its release,
+  where by day it takes up to five. The log had rolled over by morning;
+  most likely the tablet was asleep, as in "Provisioned", and the timer
+  waited for it.
 
 ## Getting back in
 

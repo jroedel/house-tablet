@@ -24,9 +24,10 @@ issues are public, like the code: no real data in them.
 
 **The skeleton and push to deploy are built and on the wall** (5 Dec
 2026): every merge that changes the app is a signed release, and the tablet
-installs it by itself ([`docs/13`](docs/13-releases-and-ci.md)). Next, in
-the order of [`docs/01`](docs/01-overview.md), "The order of work": docs
-05–11 agreed and the front-end design, then the screens.
+installs it by itself ([`docs/13`](docs/13-releases-and-ci.md)). **All
+three parts went live on the wall on 6 Dec 2026**
+([`docs/04`](docs/04-provisioning-and-kiosk.md), "Went live"); what comes
+next is in the docs' open questions and doc 15.
 
 The rules below follow [Scanner](../scanner/CLAUDE.md) and
 [reconcile-checks](../reconcile-checks/CLAUDE.md), which took them from
