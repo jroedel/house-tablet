@@ -72,6 +72,11 @@ status, the weather, and the rest of the ideas.
    water and power (water now; power once the utility's data is in).
 5. Doc 14 agreed before it goes on the wall.
 
+**Where it stands** (11 Dec 2026): all of it done. The tablet went live on
+the wall on 6 Dec 2026 with all three parts (doc 04, "Went live"); power
+waits for the utility's data (doc 10). What comes next is in the docs'
+open questions and doc 15.
+
 ## Open questions
 
 1. Where in the kitchen, and at what height? Where: on the north wall,

@@ -200,3 +200,18 @@ The public GitHub repository, `main` protected, the signing key.
    four minutes after it woke. **Merge to release: 5⅓ minutes, measured.
    Release to wall, awake: up to five more, by design; to measure again
    with the tablet on the wall.**
+
+   **Measured on the wall** (6–7 Dec 2026, Central):
+
+   | PR | Merged | Released | On the tablet | Merge to wall |
+   |---|---|---|---|---|
+   | #52 | 22:16:11 | 22:20:57 | 22:35:55 | 19 min 44 s, at night (doc 04, "Went live") |
+   | #53 | 09:44:52 | 09:49:42 | 09:51:32 | 6 min 40 s |
+   | #54 | 17:10:12 | 17:15:19 | 17:18:09 | 7 min 57 s |
+   | #56 | 17:10:28 | 17:19:32 | 17:23:35 | 13 min 7 s, its release built after #54's |
+
+   Merge to release is about five minutes; by day the tablet then has it
+   within two to four, inside the five minutes its check allows. Two
+   merges close together release one after the other, so the second
+   waits for the first. **Answered: under ten minutes by day; at night,
+   when the tablet sleeps, it can take longer.**
